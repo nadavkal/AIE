@@ -35,6 +35,9 @@ def main(target_tune: int = 20):
             batch, todo = todo[:MAX_IMAGES], todo[MAX_IMAGES:]
             prefetch(batch, max_on_disk=MAX_IMAGES)
             res = gold(batch, f"gold-{batch[0]}")
+            errs = [i for i in batch if res[i]["resolved"] is None]
+            if errs:  # scoring ruling: a harness error is retried once (fresh run_id) before exclusion
+                res.update(gold(errs, f"gold-{batch[0]}-retry"))
             for i in batch:
                 r = res[i]
                 if r["resolved"]:
