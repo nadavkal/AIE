@@ -3,7 +3,7 @@ import argparse, difflib, json, re, subprocess
 from pathlib import Path
 
 from . import grade
-from .run import _ensure_image, _free_image
+from .run import _ensure_image, _free_image, _patch
 from .score import ROOT, OUT, headline, write_md
 from .tasks import task
 
@@ -27,12 +27,12 @@ def changed(patch):
 
 
 def last_patch(tk):
-    n = max(int(p.name.split("-")[1]) for p in (TICKETS / tk).glob("attempt-*"))
-    return (TICKETS / tk / f"attempt-{n}" / "patch.diff").read_text()
+    """The patch that was graded: the same function bench.run used."""
+    return _patch(TICKETS / tk, json.load(open(TICKETS / tk / "state.json")))
 
 
 def report(tk, iid):
-    return json.loads((LOGS / f"aie-{tk}" / "aie" / iid / "report.json").read_text())[iid]["tests_status"]
+    return json.loads((LOGS / f"aie-{tk}" / "aie" / iid / "report.json").read_text())[iid]
 
 
 HIST = re.compile(r"git\s+(?:-C\s+\S+\s+)?(?:show|reflog|fetch|pull|rev-list|cat-file|blame|ls-remote|log\b(?!\s+(?:--oneline\s+)?-\d))|git\s+\S*\s*log\s+--all")
@@ -124,9 +124,10 @@ def run():
             q[k] += v
         if r["resolved"] != "True":
             continue
+        assert report(tk, i)["resolved"] is True, f"{i}: results.csv says resolved, grader report disagrees"
         s = sim(last_patch(tk), task(i)["patch"])
         sims.append(s)
-        ts = report(tk, i)
+        ts = report(tk, i)["tests_status"]
         f2p, p2p = ts["FAIL_TO_PASS"], ts["PASS_TO_PASS"]
         ok = not f2p["failure"] and len(f2p["success"]) == len(json.loads(task(i)["FAIL_TO_PASS"]))
         ident = changed(last_patch(tk)) == changed(task(i)["patch"])
@@ -146,9 +147,11 @@ def run():
         if r["resolved"] == "True":
             continue
         try:
-            fl = report(tk, i)["FAIL_TO_PASS"]["failure"]
-        except Exception:
-            fl = ["no report"]
+            rep = report(tk, i)
+        except FileNotFoundError:  # paused before any patch: nothing was graded
+            rep = None
+        assert rep is None or rep["resolved"] is False, f"{i}: results.csv says not resolved, grader report disagrees"
+        fl = rep["tests_status"]["FAIL_TO_PASS"]["failure"] if rep else ["no report"]
         out.append(f"- {i} ({tk}): outcome `{r['aie_outcome']}`; failing F2P: {len(fl)} ({fl[0]}{', ...' if len(fl) > 1 else ''})")
         out.append(f"  - Why it failed (hand-written): {REASONS[i]}")
     out += ["", "## Questions in plan.json unknowns (all 50)\n", f"- decision=ask: {q['ask']}", f"- decision=proceed: {q['proceed']}", ""]
