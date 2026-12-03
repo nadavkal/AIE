@@ -24,7 +24,8 @@ def _now() -> str:
 
 
 def _read(p: Path, default=""):
-    return p.read_text() if p.exists() else default
+    # surrogateescape: a bench patch's non-UTF-8 bytes round-trip (container_patch decodes the same way)
+    return p.read_text(errors="surrogateescape") if p.exists() else default
 
 
 def _jsonl(p: Path) -> list[dict]:
@@ -277,7 +278,7 @@ def _implement(d, state, cfg, plan) -> str | None:
                  else workspace.extract_patch(snap, cdir))
     except ValueError as e:
         return f"coder dir refused: {e}"
-    (adir / "patch.diff").write_text(patch)
+    (adir / "patch.diff").write_text(patch, errors="surrogateescape")
     return None
 
 
@@ -327,8 +328,9 @@ def _verify_bench(d, state, plan, patch) -> list[dict]:
     """Bench mode: no host checkout or branch. Each check is a fresh task container with the patch applied inside;
     base gets only the test hunks. commit.diff is the patch itself."""
     adir, image = d / f"attempt-{state['attempt']}", state["bench"]["image"]
-    (adir / "touched.json").write_text(json.dumps(re.findall(r"^diff --git a/.* b/(.*)$", patch, re.M)))
-    (adir / "commit.diff").write_text(patch)
+    # shortcut: git binary hunks have no ---/+++ lines, so binary files are missing from touched (and base hunks)
+    (adir / "touched.json").write_text(json.dumps([p for p, _ in _file_chunks(patch)]))
+    (adir / "commit.diff").write_text(patch, errors="surrogateescape")
     evidence = checks.run_container(patch, plan["checks"], image)
     on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
     if on_base:
@@ -384,7 +386,8 @@ def _code_review(d, state, cfg, plan):
         v = {"verdict": "skipped"}
     else:
         prompt = roles.render("code_reviewer", plan=_read(d / "plan.md"),
-                              diff=_read(d / f"attempt-{state['attempt']}" / "commit.diff"),
+                              diff=_read(d / f"attempt-{state['attempt']}" / "commit.diff")
+                              .encode(errors="surrogateescape").decode(errors="replace"),  # prompt must be UTF-8
                               evidence=json.dumps(evidence, indent=2))
         v = _verdict(_claude_role(d, state, cfg, "code_reviewer", "code_review", prompt).get("result"))
     (d / "code_review.json").write_text(json.dumps(v, indent=2))
@@ -539,6 +542,8 @@ def _on_stop(d: Path):
         state = ticket.load(d)
         if state["status"] != "done":
             _set(d, state, status="done", outcome="stopped", reason=None, step_started=False)
+        if checks.CONTAINER:  # killing the docker CLI leaves its check container running
+            subprocess.run(["docker", "kill", checks.CONTAINER], capture_output=True)
         _bench_cleanup(state)
         sys.exit(0)
     return handler

@@ -188,7 +188,11 @@ def run_coder_container(name: str, image: str, claude_bin: Path, prompt: str, pr
         stdout, stderr = p.communicate(prompt, timeout=timeout_s)
     except subprocess.TimeoutExpired as e:
         _docker("exec", name, "bash", "-c", KILL_ALL)  # killing the exec CLI alone leaves claude running inside
-        p.communicate()
+        try:
+            p.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            roles._killpg(p.pid)
+            p.communicate()
         raise RoleError(f"coder: timed out after {timeout_s}s") from e
     finally:
         roles._killpg(p.pid)
@@ -213,9 +217,11 @@ def container_patch(name: str, image: str) -> str:
         raise ValueError(f"no base commit in {image}: {base[:100]!r}")
     git = "git -c core.quotePath=false -C /testbed"
     excl = " ".join(f"':(exclude){x}'" for x in PATCH_JUNK)
-    script = (f"{git} add -A -N && {git} diff --binary --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "
+    script = (f"{git} add -A -N && {git} diff --binary --no-renames --no-textconv --no-ext-diff --no-color "
+              f"--src-prefix=a/ --dst-prefix=b/ "
               f"{base} -- . {excl}")
     out = subprocess.run(["docker", "exec", name, "bash", "-c", script], capture_output=True)
     if out.returncode != 0:
         raise ValueError(f"git diff in {name} failed: {out.stderr.decode(errors='replace')[:300]}")
-    return out.stdout.decode(errors="replace")
+    # surrogateescape: non-UTF-8 bytes in a hunk survive the str round trip (pipeline writes/reads the same way)
+    return out.stdout.decode(errors="surrogateescape")
