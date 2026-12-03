@@ -148,6 +148,8 @@ def test_patch_split_and_test_files():
            "--- a/src/x.py\n+++ b/src/x.py\n@@ -1 +1 @@\n-a\n+b\n")
     assert pipeline._file_chunks(git) == [("conftest.py", "--- /dev/null\n+++ b/conftest.py\n@@ -0,0 +1 @@\n+c\n"),
                                           ("src/x.py", "--- a/src/x.py\n+++ b/src/x.py\n@@ -1 +1 @@\n-a\n+b\n")]
+    ff = "--- a/f.py\n+++ b/f.py\n@@ -1,2 +1,2 @@\n-a\x0c b\n+c\n z"  # form feed mid-line, no final newline
+    assert pipeline._file_chunks(ff) == [("f.py", ff)] and pipeline._diffstat(ff) == "- `f.py` +1 -1"
     for gaps, want in ((5, ["5"]), ("x", ["x"]), ([1, "y"], ["1", "y"]), (None, [])):
         v = pipeline._verdict(f'```json\n{json.dumps({"verdict": "fail", "gaps": gaps})}\n```')
         assert v == {"verdict": "fail", "gaps": want}
