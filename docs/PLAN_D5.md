@@ -95,13 +95,13 @@
 - [ ] **Step 1:** Scan the working tree and the full history (`git log -p --all`) for:
   - key patterns: `sk-`, `sk-ant-`, `ghp_`, `github_pat_`, `AKIA`, `-----BEGIN`, `Bearer ` followed by a long token, `api_key=`;
   - the actual 9Router key, matched by piping the Keychain value into `grep -c -F` so that only a count prints;
-  - private material: `kinoa`, `/Users/`, `nadavkal`, `@kinoa.io`, and `.env` files.
+  - private material: `<company>`, `/Users/`, `<username>`, `@<company domain>`, and `.env` files.
 - [ ] **Step 2:** Fix what's in the working tree:
   - replace home paths in docs with `~`;
   - drop or neutralize company names, unless they are needed context.
 
   Commit: `D5: scrub private paths from docs`.
-- [ ] **Step 3:** Record what's in the history in `d5_scan.md`. This includes the commit author email `nadav@kinoa.io` on all commits. Don't rewrite. It goes to the operator as a push-time decision, with these options:
+- [ ] **Step 3:** Record what's in the history in `d5_scan.md`. This includes the commit author email `<author email>` on all commits. Don't rewrite. It goes to the operator as a push-time decision, with these options:
   - push as-is;
   - change the author email with `git filter-repo --email-callback`;
   - publish one squashed commit.
