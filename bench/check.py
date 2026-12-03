@@ -26,9 +26,12 @@ def changed(patch):
     return {l for l in src_hunks(patch).splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---")}
 
 
-def last_patch(tk):
+def last_patch(tk, iid):
     """The patch that was graded: the same function bench.run used."""
-    return _patch(TICKETS / tk, json.load(open(TICKETS / tk / "state.json")))
+    patch = _patch(TICKETS / tk, json.load(open(TICKETS / tk / "state.json")))
+    stored = LOGS / f"aie-{tk}" / "aie" / iid / "patch.diff"
+    assert patch.strip() == stored.read_text().strip(), f"{iid}: patch differs from the one swebench graded"
+    return patch
 
 
 def report(tk, iid):
@@ -125,12 +128,12 @@ def run():
         if r["resolved"] != "True":
             continue
         assert report(tk, i)["resolved"] is True, f"{i}: results.csv says resolved, grader report disagrees"
-        s = sim(last_patch(tk), task(i)["patch"])
+        s = sim(last_patch(tk, i), task(i)["patch"])
         sims.append(s)
         ts = report(tk, i)["tests_status"]
         f2p, p2p = ts["FAIL_TO_PASS"], ts["PASS_TO_PASS"]
         ok = not f2p["failure"] and len(f2p["success"]) == len(json.loads(task(i)["FAIL_TO_PASS"]))
-        ident = changed(last_patch(tk)) == changed(task(i)["patch"])
+        ident = changed(last_patch(tk, i)) == changed(task(i)["patch"])
         if s >= 0.95 or ident:
             flags.append(f"{i} similarity {s:.3f}")
             near.append((i, tk, s, ident))
@@ -153,7 +156,7 @@ def run():
         assert rep is None or rep["resolved"] is False, f"{i}: results.csv says not resolved, grader report disagrees"
         fl = rep["tests_status"]["FAIL_TO_PASS"]["failure"] if rep else ["no report"]
         out.append(f"- {i} ({tk}): outcome `{r['aie_outcome']}`; failing F2P: {len(fl)} ({fl[0]}{', ...' if len(fl) > 1 else ''})")
-        out.append(f"  - Why it failed (hand-written): {REASONS[i]}")
+        out.append(f"  - Why it failed (hand-written): {REASONS.get(i, "(no hand-written reason yet)")}")
     out += ["", "## Questions in plan.json unknowns (all 50)\n", f"- decision=ask: {q['ask']}", f"- decision=proceed: {q['proceed']}", ""]
     out += near_section(h, near, fin)
     ctl = empty_control(h["ids"][0])
