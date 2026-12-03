@@ -6,3 +6,10 @@ bench/out/pull.out
 .superpowers/
 bench/out/preds-*.jsonl
 bench/out/gold.out
+# swebench reports and run logs (D5); d4_run.log is kept as evidence
+bench/aie.*.json
+bench/gold.*.json
+bench/out/*.log
+!bench/out/d4_run.log
+bench/out/.d3_todo
+bench/out/pull_log.csv

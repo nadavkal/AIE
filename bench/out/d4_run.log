@@ -1,0 +1,127 @@
+docker.io/swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-24637:latest
+docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-13779:latest
+scored: gold ['matplotlib__matplotlib-24637', 'scikit-learn__scikit-learn-13779'] -> eligible ['matplotlib__matplotlib-24637', 'scikit-learn__scikit-learn-13779']; 2/50
+{'instance_id': 'matplotlib__matplotlib-24637', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001166, 'claude_usd': 0.12757, 'wall_s': 193, 'failure_category': None, 'ticket': '20261203-213337-1c76', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'scikit-learn__scikit-learn-13779', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001634, 'claude_usd': 0.107001, 'wall_s': 99, 'failure_category': None, 'ticket': '20261203-213331-24d2', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-15814:latest
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-16450:latest
+scored: gold ['django__django-15814', 'sympy__sympy-16450'] -> eligible ['django__django-15814', 'sympy__sympy-16450']; 4/50
+{'instance_id': 'django__django-15814', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002075, 'claude_usd': 0.173551, 'wall_s': 125, 'failure_category': None, 'ticket': '20261203-213854-1a9e', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'sympy__sympy-16450', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001248, 'claude_usd': 0.232797, 'wall_s': 198, 'failure_category': None, 'ticket': '20261203-213850-2c95', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-15128:latest
+docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-14496:latest
+scored: gold ['django__django-15128', 'scikit-learn__scikit-learn-14496'] -> eligible ['django__django-15128', 'scikit-learn__scikit-learn-14496']; 6/50
+{'instance_id': 'django__django-15128', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002545, 'claude_usd': 0.417978, 'wall_s': 216, 'failure_category': None, 'ticket': '20261203-214325-3174', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'scikit-learn__scikit-learn-14496', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001136, 'claude_usd': 0.136933, 'wall_s': 107, 'failure_category': None, 'ticket': '20261203-214322-747d', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-9698:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-16667:latest
+scored: gold ['sphinx-doc__sphinx-9698', 'django__django-16667'] -> eligible ['sphinx-doc__sphinx-9698', 'django__django-16667']; 8/50
+{'instance_id': 'sphinx-doc__sphinx-9698', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000567, 'claude_usd': 0.086467, 'wall_s': 72, 'failure_category': None, 'ticket': '20261203-214804-8f9f', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-16667', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001352, 'claude_usd': 0.12011, 'wall_s': 124, 'failure_category': 'agent', 'ticket': '20261203-214807-1902', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13343:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-15503:latest
+scored: gold ['django__django-13343', 'django__django-15503'] -> eligible ['django__django-13343', 'django__django-15503']; 10/50
+{'instance_id': 'django__django-13343', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001172, 'claude_usd': 0.309571, 'wall_s': 161, 'failure_category': None, 'ticket': '20261203-215123-556c', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-15503', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001239, 'claude_usd': 0.264002, 'wall_s': 136, 'failure_category': None, 'ticket': '20261203-215123-8852', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-10356:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-16493:latest
+scored: gold ['pytest-dev__pytest-10356', 'django__django-16493'] -> eligible ['pytest-dev__pytest-10356', 'django__django-16493']; 12/50
+{'instance_id': 'pytest-dev__pytest-10356', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002185, 'claude_usd': 0.237953, 'wall_s': 170, 'failure_category': 'agent', 'ticket': '20261203-215504-6888', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-16493', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000993, 'claude_usd': 0.151788, 'wall_s': 97, 'failure_category': None, 'ticket': '20261203-215508-0158', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-14493:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-11532:latest
+scored: gold ['django__django-14493', 'django__django-11532'] -> eligible ['django__django-14493', 'django__django-11532']; 14/50
+{'instance_id': 'django__django-14493', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000938, 'claude_usd': 0.310479, 'wall_s': 137, 'failure_category': None, 'ticket': '20261203-215911-db93', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-11532', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002047, 'claude_usd': 0.160699, 'wall_s': 158, 'failure_category': None, 'ticket': '20261203-215910-cc50', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13121:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13569:latest
+scored: gold ['django__django-13121', 'django__django-13569'] -> eligible ['django__django-13121', 'django__django-13569']; 16/50
+{'instance_id': 'django__django-13121', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002965, 'claude_usd': 0.339528, 'wall_s': 170, 'failure_category': None, 'ticket': '20261203-220249-bf5f', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-13569', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000679, 'claude_usd': 0.165197, 'wall_s': 99, 'failure_category': None, 'ticket': '20261203-220249-da10', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-7440:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-11211:latest
+scored: gold ['sphinx-doc__sphinx-7440', 'django__django-11211'] -> eligible ['sphinx-doc__sphinx-7440', 'django__django-11211']; 18/50
+{'instance_id': 'sphinx-doc__sphinx-7440', 'set': 'scored', 'resolved': True, 'aie_outcome': 'blocked', 'questions_asked': 0, 'deepseek_usd': 0.008617, 'claude_usd': 0.659496, 'wall_s': 488, 'failure_category': None, 'ticket': '20261203-220642-c5e5', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-11211', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001684, 'claude_usd': 0.22569, 'wall_s': 143, 'failure_category': None, 'ticket': '20261203-220645-9a95', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13933:latest
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-7985:latest
+scored: gold ['django__django-13933', 'sphinx-doc__sphinx-7985'] -> eligible ['django__django-13933', 'sphinx-doc__sphinx-7985']; 20/50
+{'instance_id': 'django__django-13933', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.003215, 'claude_usd': 0.444344, 'wall_s': 232, 'failure_category': None, 'ticket': '20261203-221603-9253', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'sphinx-doc__sphinx-7985', 'set': 'scored', 'resolved': False, 'aie_outcome': 'paused:operator', 'questions_asked': 0, 'deepseek_usd': 0.0, 'claude_usd': 0.471121, 'wall_s': 139, 'failure_category': 'agent', 'ticket': '20261203-221559-9314', 'net_flags': '', 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-9320:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-12143:latest
+scored: gold ['sphinx-doc__sphinx-9320', 'django__django-12143'] -> eligible ['sphinx-doc__sphinx-9320', 'django__django-12143']; 22/50
+{'instance_id': 'sphinx-doc__sphinx-9320', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001211, 'claude_usd': 0.141871, 'wall_s': 97, 'failure_category': None, 'ticket': '20261203-222058-9a87', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-12143', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000999, 'claude_usd': 0.121067, 'wall_s': 109, 'failure_category': None, 'ticket': '20261203-222102-3809', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-25232:latest
+docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-25102:latest
+scored: gold ['scikit-learn__scikit-learn-25232', 'scikit-learn__scikit-learn-25102'] -> eligible ['scikit-learn__scikit-learn-25232', 'scikit-learn__scikit-learn-25102']; 24/50
+{'instance_id': 'scikit-learn__scikit-learn-25232', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.005502, 'claude_usd': 0.264308, 'wall_s': 459, 'failure_category': None, 'ticket': '20261203-222524-60f3', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'scikit-learn__scikit-learn-25102', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.006355, 'claude_usd': 0.686364, 'wall_s': 411, 'failure_category': 'agent', 'ticket': '20261203-222525-25f4', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.astropy_1776_astropy-14995:latest
+docker.io/swebench/sweb.eval.x86_64.astropy_1776_astropy-14598:latest
+scored: gold ['astropy__astropy-14995', 'astropy__astropy-14598'] -> eligible ['astropy__astropy-14995', 'astropy__astropy-14598']; 26/50
+{'instance_id': 'astropy__astropy-14995', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.00112, 'claude_usd': 0.171857, 'wall_s': 163, 'failure_category': None, 'ticket': '20261203-223508-e9ee', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'astropy__astropy-14598', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001451, 'claude_usd': 0.357501, 'wall_s': 220, 'failure_category': 'agent', 'ticket': '20261203-223508-d769', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-15349:latest
+docker.io/swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-25960:latest
+scored: gold ['sympy__sympy-15349', 'matplotlib__matplotlib-25960'] -> eligible ['sympy__sympy-15349', 'matplotlib__matplotlib-25960']; 28/50
+{'instance_id': 'sympy__sympy-15349', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000898, 'claude_usd': 0.197454, 'wall_s': 110, 'failure_category': None, 'ticket': '20261203-224142-1185', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'matplotlib__matplotlib-25960', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.004556, 'claude_usd': 0.36178, 'wall_s': 317, 'failure_category': None, 'ticket': '20261203-224145-d6b8', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-10466:latest
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-9229:latest
+scored: gold ['sphinx-doc__sphinx-10466', 'sphinx-doc__sphinx-9229'] -> eligible ['sphinx-doc__sphinx-10466', 'sphinx-doc__sphinx-9229']; 30/50
+{'instance_id': 'sphinx-doc__sphinx-10466', 'set': 'scored', 'resolved': True, 'aie_outcome': 'blocked', 'questions_asked': 0, 'deepseek_usd': 0.003324, 'claude_usd': 0.17217, 'wall_s': 172, 'failure_category': None, 'ticket': '20261203-224759-b54b', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'sphinx-doc__sphinx-9229', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001671, 'claude_usd': 0.464663, 'wall_s': 180, 'failure_category': None, 'ticket': '20261203-224759-3f10', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13363:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13112:latest
+scored: gold ['django__django-13363', 'django__django-13112'] -> eligible ['django__django-13363', 'django__django-13112']; 32/50
+{'instance_id': 'django__django-13363', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.002479, 'claude_usd': 0.270769, 'wall_s': 140, 'failure_category': None, 'ticket': '20261203-225207-0b75', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-13112', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.01162, 'claude_usd': 0.269892, 'wall_s': 433, 'failure_category': None, 'ticket': '20261203-225206-bc0c', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13820:latest
+docker.io/swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-7982:latest
+scored: gold ['django__django-13820', 'pytest-dev__pytest-7982'] -> eligible ['django__django-13820', 'pytest-dev__pytest-7982']; 34/50
+{'instance_id': 'django__django-13820', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000922, 'claude_usd': 0.170533, 'wall_s': 106, 'failure_category': None, 'ticket': '20261203-230029-f412', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'pytest-dev__pytest-7982', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001173, 'claude_usd': 0.163196, 'wall_s': 105, 'failure_category': None, 'ticket': '20261203-230025-b9c0', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-16569:latest
+scored: gold ['sympy__sympy-23534', 'django__django-16569'] -> eligible ['sympy__sympy-23534', 'django__django-16569']; 36/50
+{'instance_id': 'sympy__sympy-23534', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000827, 'claude_usd': 0.105626, 'wall_s': 82, 'failure_category': None, 'ticket': '20261203-230316-afde', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-16569', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000774, 'claude_usd': 0.122631, 'wall_s': 76, 'failure_category': None, 'ticket': '20261203-230319-7950', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.pylint-dev_1776_pylint-4604:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-15863:latest
+scored: gold ['pylint-dev__pylint-4604', 'django__django-15863'] -> eligible ['pylint-dev__pylint-4604', 'django__django-15863']; 38/50
+{'instance_id': 'pylint-dev__pylint-4604', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001587, 'claude_usd': 0.186703, 'wall_s': 139, 'failure_category': 'agent', 'ticket': '20261203-230540-0de6', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-15863', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000671, 'claude_usd': 0.172562, 'wall_s': 97, 'failure_category': None, 'ticket': '20261203-230543-1c53', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-25973:latest
+docker.io/swebench/sweb.eval.x86_64.astropy_1776_astropy-14182:latest
+scored: gold ['scikit-learn__scikit-learn-25973', 'astropy__astropy-14182'] -> eligible ['scikit-learn__scikit-learn-25973', 'astropy__astropy-14182']; 40/50
+{'instance_id': 'scikit-learn__scikit-learn-25973', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001903, 'claude_usd': 0.183626, 'wall_s': 109, 'failure_category': None, 'ticket': '20261203-231047-f416', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'astropy__astropy-14182', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.004114, 'claude_usd': 0.259381, 'wall_s': 313, 'failure_category': None, 'ticket': '20261203-231047-1d5f', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-12125:latest
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-13974:latest
+scored: gold ['django__django-12125', 'sympy__sympy-13974'] -> eligible ['django__django-12125', 'sympy__sympy-13974']; 42/50
+{'instance_id': 'django__django-12125', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.003841, 'claude_usd': 0.459846, 'wall_s': 272, 'failure_category': None, 'ticket': '20261203-231720-758b', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'sympy__sympy-13974', 'set': 'scored', 'resolved': True, 'aie_outcome': 'blocked', 'questions_asked': 0, 'deepseek_usd': 0.010392, 'claude_usd': 0.659389, 'wall_s': 455, 'failure_category': None, 'ticket': '20261203-231716-70c9', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-21930:latest
+docker.io/swebench/sweb.eval.x86_64.sympy_1776_sympy-12419:latest
+scored: gold ['sympy__sympy-21930', 'sympy__sympy-12419'] -> eligible ['sympy__sympy-21930', 'sympy__sympy-12419']; 44/50
+{'instance_id': 'sympy__sympy-21930', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001059, 'claude_usd': 0.220411, 'wall_s': 152, 'failure_category': 'agent', 'ticket': '20261203-232605-c7c1', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'sympy__sympy-12419', 'set': 'scored', 'resolved': False, 'aie_outcome': 'paused:operator', 'questions_asked': 0, 'deepseek_usd': 0.0, 'claude_usd': 0.35769, 'wall_s': 112, 'failure_category': 'agent', 'ticket': '20261203-232605-9923', 'net_flags': '', 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-10999:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-13449:latest
+scored: gold ['django__django-10999', 'django__django-13449'] -> eligible ['django__django-10999', 'django__django-13449']; 46/50
+{'instance_id': 'django__django-10999', 'set': 'scored', 'resolved': False, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000774, 'claude_usd': 0.099948, 'wall_s': 88, 'failure_category': 'agent', 'ticket': '20261203-232952-9ff8', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-13449', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.006148, 'claude_usd': 0.226223, 'wall_s': 191, 'failure_category': None, 'ticket': '20261203-232951-25a1', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-22865:latest
+docker.io/swebench/sweb.eval.x86_64.django_1776_django-11848:latest
+scored: gold ['matplotlib__matplotlib-22865', 'django__django-11848'] -> eligible ['matplotlib__matplotlib-22865', 'django__django-11848']; 48/50
+{'instance_id': 'matplotlib__matplotlib-22865', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001559, 'claude_usd': 0.229857, 'wall_s': 148, 'failure_category': None, 'ticket': '20261203-233501-f136', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'django__django-11848', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.001032, 'claude_usd': 0.174844, 'wall_s': 122, 'failure_category': None, 'ticket': '20261203-233501-00c0', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-8265:latest
+docker.io/swebench/sweb.eval.x86_64.matplotlib_1776_matplotlib-22719:latest
+scored: gold ['sphinx-doc__sphinx-8265', 'matplotlib__matplotlib-22719'] -> eligible ['sphinx-doc__sphinx-8265', 'matplotlib__matplotlib-22719']; 50/50
+scored: scored set of 50 written to sets.json (fc6df2d8)
+{'instance_id': 'sphinx-doc__sphinx-8265', 'set': 'scored', 'resolved': True, 'aie_outcome': 'blocked', 'questions_asked': 0, 'deepseek_usd': 0.004207, 'claude_usd': 0.279095, 'wall_s': 199, 'failure_category': None, 'ticket': '20261203-233908-aa8f', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+{'instance_id': 'matplotlib__matplotlib-22719', 'set': 'scored', 'resolved': True, 'aie_outcome': 'merge_ready', 'questions_asked': 0, 'deepseek_usd': 0.000691, 'claude_usd': 0.331278, 'wall_s': 159, 'failure_category': None, 'ticket': '20261203-233912-c3b3', 'net_flags': 0, 'dirty_testbed': '', 'rerun_of': '', 'aie_commit': '3cb9e4f'}
+scored: 50/50 final rows
