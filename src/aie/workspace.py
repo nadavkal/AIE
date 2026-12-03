@@ -1,5 +1,7 @@
-"""Read-only snapshot, git worktree and the sandboxed DeepSeek coder (SPECS section 4, DESIGN section 5)."""
+"""Read-only snapshot, private coder clone, patch extraction, verified checkout and the sandboxed DeepSeek coder
+(SPECS section 4, DESIGN section 5)."""
 import json
+import os
 import subprocess
 import urllib.parse
 from pathlib import Path
@@ -7,40 +9,91 @@ from pathlib import Path
 from aie.roles import run_claude
 
 TOOLS = "Bash Edit Read Write Glob Grep"
+HOST_ENV = ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "TERM")  # all the coder inherits
+
+
+def _git(*args, **kw):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True, **kw).stdout.strip()
 
 
 def snapshot(repo: Path, sha: str, dest: Path) -> Path:
     dest.mkdir(parents=True)
     git = subprocess.Popen(["git", "-C", str(repo), "archive", sha], stdout=subprocess.PIPE)
-    subprocess.run(["tar", "-x", "-C", str(dest)], stdin=git.stdout, check=True)
-    git.stdout.close()
-    if git.wait():
+    try:
+        subprocess.run(["tar", "-x", "-C", str(dest)], stdin=git.stdout, check=True)
+    except BaseException:
+        git.kill()
+        raise
+    finally:
+        git.stdout.close()
+        git.wait()
+    if git.returncode:
         raise subprocess.CalledProcessError(git.returncode, "git archive")
     subprocess.run(["chmod", "-R", "a-w", str(dest)], check=True)
     return dest
 
 
-def worktree(repo: Path, sha: str, branch: str, dest: Path) -> Path:
-    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-b", branch, str(dest), sha],
-                   check=True, capture_output=True)
+def _clone(repo: Path, sha: str, dest: Path) -> Path:
+    # --no-hardlinks: hardlinked objects share inodes with the real repo; a chmod+write in dest would corrupt it
+    _git("clone", "--quiet", "--local", "--no-hardlinks", "--no-checkout", str(repo), str(dest))
+    _git("-C", str(dest), "checkout", "--quiet", "--detach", sha)
     return dest
 
 
+def coder_dir(repo: Path, sha: str, dest: Path) -> Path:
+    """Private clone for the coder. Trusted only until the coder runs; the host never runs git in it after."""
+    return _clone(repo, sha, dest)
+
+
+def extract_patch(snapshot: Path, coder_dir: Path) -> str:
+    """Diff of the coder's files against the read-only snapshot, with a/ and b/ paths for `git apply -p1`."""
+    # shortcut: text-only diff; binary changes dropped. --no-dereference: symlinks are never followed
+    # (a coder symlink to ~/.ssh/... would otherwise be read into the patch); symlink changes are dropped too.
+    p = subprocess.run(["diff", "-ruN", "--no-dereference", "--exclude=.git", str(snapshot), str(coder_dir)],
+                       capture_output=True, text=True)
+    if p.returncode > 1:
+        raise RuntimeError(f"diff failed: {p.stderr[:300]}")
+    old, new = f"--- {snapshot}/", f"+++ {coder_dir}/"
+    out = []
+    for line in p.stdout.splitlines(keepends=True):
+        if line.startswith(("diff ", "Binary files ")):
+            continue
+        if line.startswith((old, new)):  # drop the timestamp; a missing side is /dev/null (create/delete)
+            side, root = ("a", snapshot) if line.startswith(old) else ("b", coder_dir)
+            rel = line[len(old) if side == "a" else len(new):].split("\t")[0].rstrip("\n")
+            path = f"{side}/{rel}" if os.path.lexists(root / rel) else "/dev/null"
+            line = f"{line[:3]} {path}\n"
+        out.append(line)
+    return "".join(out)
+
+
+def verify_checkout(repo: Path, base_sha: str, patch: str, branch: str, dest: Path, message: str) -> str:
+    """Fresh trusted clone + patch + commit, then the branch is fetched into the real repo. Returns the commit SHA.
+    Runs before any untrusted check command touches dest."""
+    _clone(repo, base_sha, dest)
+    _git("-C", str(dest), "apply", "--whitespace=nowarn", "-", input=patch)  # CalledProcessError if it doesn't apply
+    _git("-C", str(dest), "add", "-A")
+    _git("-C", str(dest), "-c", "user.name=AIE", "-c", "user.email=aie@localhost", "-c", "commit.gpgsign=false",
+         "commit", "--quiet", "--no-verify", "-m", message)
+    sha = _git("-C", str(dest), "rev-parse", "HEAD")
+    force = "+" if branch.startswith("aie/") else ""
+    _git("-C", str(repo), "fetch", "--quiet", str(dest), f"{force}HEAD:refs/heads/{branch}")
+    return sha
+
+
 def sandbox_settings(wt: Path, proxy_host: str) -> Path:
-    """Bash: OS sandbox, reads of ~ denied except the worktree and its .git, writes only in cwd (+ tmp), network = proxy host.
+    """Bash: OS sandbox, reads of ~ denied except the coder dir, writes only in cwd (+ tmp), network = proxy host.
     File tools: --restricted confines them to cwd; dontAsk denies anything not allowed below.
-    No permission deny on ~/**: deny beats allow, so it would also block the worktree (probe-verified)."""
+    No permission deny on ~/**: deny beats allow, so it would also block the coder dir under ~/.aie/work (probe-verified)."""
     wt = wt.resolve()
-    git_dir = subprocess.run(["git", "-C", str(wt), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                             check=True, capture_output=True, text=True).stdout.strip()  # main repo .git: read-only
     w = f"/{wt}/**"  # "//abs/path" is an absolute path in permission rules; Edit rules also cover Write
     settings = {
         "sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
                     "network": {"allowedDomains": [proxy_host]},
-                    "filesystem": {"denyRead": ["~"], "allowRead": [str(wt), git_dir]}},
+                    "filesystem": {"denyRead": ["~"], "allowRead": [str(wt)]}},
         "permissions": {"defaultMode": "dontAsk", "allow": [f"Read({w})", f"Edit({w})"]},
     }
-    path = wt.parent / f"{wt.name}.sandbox.json"  # outside the worktree: the coder can't edit it
+    path = wt.parent / f"{wt.name}.sandbox.json"  # outside the coder dir: the coder can't edit it
     path.write_text(json.dumps(settings, indent=2))
     return path
 
@@ -52,8 +105,9 @@ def run_coder(wt: Path, prompt: str, proxy_url: str, dummy: str, model: str, max
             "--allowedTools", TOOLS,
             # ignore user/project/local settings (hooks, plugins, auto mode), no MCP servers, file tools in cwd only
             "--restricted", "--tools", TOOLS.replace(" ", ","), "--strict-mcp-config"]
-    env = {"ANTHROPIC_BASE_URL": proxy_url, "ANTHROPIC_AUTH_TOKEN": dummy, "DISABLE_TELEMETRY": "1",
+    env = {**{k: os.environ[k] for k in HOST_ENV if k in os.environ},
+           "ANTHROPIC_BASE_URL": proxy_url, "ANTHROPIC_AUTH_TOKEN": dummy, "DISABLE_TELEMETRY": "1",
            "GIT_CONFIG_GLOBAL": "/dev/null",  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
            **{f"ANTHROPIC_{k}": model for k in ("MODEL", "SMALL_FAST_MODEL", "DEFAULT_HAIKU_MODEL",
                                                  "DEFAULT_SONNET_MODEL", "DEFAULT_OPUS_MODEL")}}
-    return run_claude("coder", prompt, wt, model, args, env, timeout_s)
+    return run_claude("coder", prompt, wt, model, args, env, timeout_s, inherit_env=False)

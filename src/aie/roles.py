@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import signal
 import subprocess
 from pathlib import Path
 
@@ -25,20 +26,33 @@ def _classify(result, stderr):
         raise RoleError(str(result.get("result", "claude reported an error")))
 
 
-def run_claude(role, prompt, cwd, model, extra_args=(), env=None, timeout_s=1200):
+def _killpg(pid):
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def run_claude(role, prompt, cwd, model, extra_args=(), env=None, timeout_s=1200, inherit_env=True):
+    """inherit_env=False: the child sees only `env` (the coder must not inherit the runner's environment)."""
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", *extra_args]
+    p = subprocess.Popen(cmd, cwd=cwd, env={**(os.environ if inherit_env else {}), **(env or {})},
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     try:
-        p = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})},
-                           capture_output=True, text=True, timeout=timeout_s)
+        stdout, stderr = p.communicate(timeout=timeout_s)
     except subprocess.TimeoutExpired as e:
+        _killpg(p.pid)
+        p.communicate()
         raise RoleError(f"{role}: timed out after {timeout_s}s") from e
+    finally:
+        _killpg(p.pid)  # leftover children (background shells) die with the session
     try:
-        result = json.loads(p.stdout)
+        result = json.loads(stdout)
     except ValueError:
         result = None
-    _classify(result, p.stderr)
+    _classify(result, stderr)
     if result is None:
-        raise RoleError(f"{role}: no JSON on stdout (exit {p.returncode}): {p.stderr[:300]}")
+        raise RoleError(f"{role}: no JSON on stdout (exit {p.returncode}): {stderr[:300]}")
     return result
 
 
