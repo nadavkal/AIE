@@ -28,4 +28,4 @@ The plan markdown, then, as the LAST thing in your reply, one fenced json block:
  "files": ["src/x.py"], "risk": null}}
 ```
 
-Rules: at least 1 check; every unknown has a decision and evidence; `to` is the default answer you will assume.
+Rules: at least 1 check; every unknown has a decision and evidence; `to` is who to ask: use "default" unless the ticket names a specific person or role.
