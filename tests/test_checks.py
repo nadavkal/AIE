@@ -1,5 +1,7 @@
+import os
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -37,7 +39,7 @@ def test_check_has_no_network(tmp_path):
                          check=True, capture_output=True, text=True).stdout.strip()
     ev = checks.run(tmp_path / "repo", [{"cmd": "echo ok > f && cat f"}, {"cmd": "curl -sS -m 3 https://example.com"}], sha)
     assert ev[0]["exit"] == 0 and ev[0]["tail"] == "ok\n"  # positive control: the sandbox itself works
-    assert ev[1]["exit"] != 0
+    assert ev[1]["exit"] in (6, 7)  # curl: could not resolve / could not connect, not a missing curl
 
 
 @macos
@@ -52,6 +54,18 @@ def test_check_cannot_read_home_outside_wt(tmp_path, monkeypatch):
     ev = checks.run(home / "wt", [{"cmd": "cat f"}, {"cmd": "cat ../canary"}], sha)
     assert ev[0]["exit"] == 0 and ev[0]["tail"] == "fine"
     assert ev[1]["exit"] != 0 and "secret" not in ev[1]["tail"]
+
+
+@macos
+def test_background_job_killed_after_check(tmp_path):
+    make_repo(tmp_path / "repo")
+    sha = subprocess.run(["git", "-C", str(tmp_path / "repo"), "rev-parse", "HEAD"],
+                         check=True, capture_output=True, text=True).stdout.strip()
+    checks.run(tmp_path / "repo", [{"cmd": "nohup sleep 300 >/dev/null 2>&1 & echo $! > pid"}], sha)
+    pid = int((tmp_path / "repo" / "pid").read_text())
+    time.sleep(0.2)
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
 
 
 def test_base_must_fail():

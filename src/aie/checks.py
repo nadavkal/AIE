@@ -1,4 +1,5 @@
 """Sandboxed check runner and merge outcome (SPECS section 4). Check commands are LLM-written: untrusted."""
+import contextlib
 import os
 import signal
 import subprocess
@@ -9,6 +10,7 @@ from pathlib import Path
 # Operation names must match exactly: an allow of file-read* does not undo a deny of file-read-data (probe-verified).
 # Reads of ~ are denied except wt; metadata (stat) stays allowed or pytest's config search up the tree crashes.
 # No mach-lookup: blocks Keychain/securityd and other daemons; Apple Events are refused too.
+# No /dev/tty*: they are the operator's terminals; checks have no controlling tty (start_new_session).
 # Signals only within the sandbox: (target others) parses but does not block (probe-verified).
 PROFILE = """(version 1)
 (allow default)
@@ -21,7 +23,7 @@ PROFILE = """(version 1)
 (allow file-read-data file-read-metadata file-read-xattr (subpath (param "WT")))
 (deny file-write*)
 (allow file-write* (subpath (param "WT")) (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath (param "TMP"))
-       (literal "/dev/null") (regex #"^/dev/tty") (regex #"^/dev/fd/"))
+       (literal "/dev/null") (regex #"^/dev/fd/"))
 """
 CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD and GIT_CONFIG_GLOBAL below
 
@@ -47,15 +49,23 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
         try:
             out, code = p.communicate(timeout=timeout_s)[0], p.returncode
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
+            _kill_group(p.pid)
             try:
                 out = p.communicate(timeout=10)[0]
             except subprocess.TimeoutExpired as e:  # a child left the group and still holds the pipe
                 out = e.output or b""
+                p.wait()
             code = None  # timed out: neither a pass nor a fail on base
+        _kill_group(p.pid)  # background jobs (nohup ... &) must not outlive the check
         evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
                          "tail": out.decode(errors="replace")[-2000:], "base": base})
     return evidence
+
+
+def _kill_group(pgid: int) -> None:
+    # shortcut: a child that calls setsid leaves the group and survives; a per-check sandbox uid/jail would fix it
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(pgid, signal.SIGKILL)
 
 
 def outcome(evidence: list[dict], plan: dict) -> str:
