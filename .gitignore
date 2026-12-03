@@ -3,3 +3,4 @@ __pycache__/
 bench/logs/
 bench/out/pull.out
 *.egg-info/
+.superpowers/
