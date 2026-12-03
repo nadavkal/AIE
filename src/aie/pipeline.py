@@ -15,6 +15,7 @@ from . import checks, config, cost, proxy, roles, ticket, workspace
 
 READ_ONLY = ["--tools", "Read,Grep,Glob", "--strict-mcp-config", "--restricted", "--setting-sources", ""]  # isolate from user plugins/MCP/hooks and repo settings: ~280K→6K tokens per call
 PLAN_FILES = ("plan.json", "plan.md", "plan_review.json", "plan.asked")
+GATEWAY = "model gateway unreachable"
 
 
 def _now() -> str:
@@ -86,7 +87,7 @@ def _verdict(text: str) -> dict:
     if not isinstance(v, dict) or v.get("verdict") not in ("pass", "fail"):
         return {"verdict": "fail", "gaps": ["reviewer gave no valid verdict JSON"]}
     gaps = v.get("gaps") or []
-    return {"verdict": v["verdict"], "gaps": [gaps] if isinstance(gaps, str) else [str(g) for g in gaps]}
+    return {"verdict": v["verdict"], "gaps": [str(g) for g in (gaps if isinstance(gaps, list) else [gaps])]}
 
 
 def _claude_role(d, state, cfg, role, step, prompt) -> dict:
@@ -103,15 +104,16 @@ def _claude_role(d, state, cfg, role, step, prompt) -> dict:
 # ---- patch helpers -------------------------------------------------------------------------------------------
 
 def _file_chunks(patch: str) -> list[tuple[str, str]]:
-    """Split extract_patch output into (path, chunk) per file. Hunk line counts are tracked so a removed line
-    that starts with '-- ' is never mistaken for a file header."""
+    """Split a unified diff (extract_patch or `git diff`) into (path, chunk) per file. Hunk line counts are tracked so
+    a removed line that starts with '-- ' is never mistaken for a file header. Outside hunks only ---/+++/@@/\\ lines
+    are kept: git's `diff --git`/`index`/mode lines would otherwise trail the previous file's chunk."""
     chunks, cur, old, new = [], None, 0, 0
     for line in patch.splitlines(keepends=True):
         if old <= 0 and new <= 0 and line.startswith("--- "):
             cur = [line]
             chunks.append(cur)
             continue
-        if cur is None:
+        if cur is None or (old <= 0 and new <= 0 and not line.startswith(("+++ ", "@@", "\\"))):
             continue
         cur.append(line)
         m = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)
@@ -172,16 +174,31 @@ def _review_fail(d, state, gaps) -> bool:
     return True
 
 
+NO_MORE_ASKS = ("No further questions are allowed. For every remaining unknown, choose your best assumption, "
+                "mark it decision=proceed with that assumption as evidence.")
+
+
 def _ask(d, state, plan) -> str:
-    """'ok' (no asks), 'replan' (all answered) or 'pause'. Answers are matched to questions by n, not counted."""
+    """'ok' (no asks), 'replan' (all answered) or 'pause'. Answers are matched to questions by n, not counted.
+    One ask round only: a re-plan that asks again is re-planned once with NO_MORE_ASKS, then its asks become
+    proceed in code. That path never pauses."""
     asks = [u for u in plan.get("unknowns") or [] if u.get("decision") == "ask"]
     if not asks:
         return "ok"
     qs = _jsonl(d / "questions.jsonl")
     if not (d / "plan.asked").exists():
-        if state.get("ask_rounds", 0) >= 1:  # asked again after an answered round: stop the ask loop
-            _pause(d, state, "operator")
-            return "pause"
+        if state.get("ask_rounds", 0) >= 2:  # still asking after NO_MORE_ASKS: proceed on its own assumptions
+            for u in asks:
+                u.update(decision="proceed", evidence=f"(no answer allowed, assumed) {u.get('evidence')}")
+            (d / "plan.json").write_text(json.dumps(plan, indent=2))
+            return "ok"
+        if state.get("ask_rounds", 0) == 1:
+            gaps = json.loads(_read(d / "review_gaps.json", "[]"))
+            (d / "review_gaps.json").write_text(json.dumps([*gaps, NO_MORE_ASKS]))
+            for f in PLAN_FILES:
+                (d / f).unlink(missing_ok=True)
+            _set(d, state, ask_rounds=2)
+            return "replan"
         with open(d / "questions.jsonl", "a") as f:
             for i, u in enumerate(asks, start=len(qs) + 1):
                 f.write(json.dumps({"n": i, "to": u.get("to") or "default", "text": u.get("question", ""),
@@ -220,8 +237,13 @@ def _implement(d, state, cfg, plan) -> str | None:
         workspace.coder_dir(Path(state["repo"]), state["base_sha"], cdir)
     pc, lim = cfg["proxy"], cfg["limits"]
     dummy = secrets.token_hex(16)
-    srv = proxy.serve(0, pc["upstream"], proxy.read_key(pc["keychain_item"]), dummy, pc["allowed_model_prefix"],
-                      d / "usage.jsonl")
+    try:
+        key = proxy.read_key(pc["keychain_item"])
+    except RuntimeError as e:
+        raise roles.RoleError(f"{GATEWAY} ({e})") from e
+    log = d / "usage.jsonl"
+    before, err = len(_jsonl(log)), None
+    srv = proxy.serve(0, pc["upstream"], key, dummy, pc["allowed_model_prefix"], log)
     try:
         prompt = roles.render("coder", goal=plan.get("goal", ""), plan=_read(d / "plan.md"), answers=_answers(d),
                               checks="\n".join(f"- `{c['cmd']}`: {c.get('proves', '')}" for c in plan["checks"]),
@@ -230,12 +252,17 @@ def _implement(d, state, cfg, plan) -> str | None:
             result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
                                          cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
                                          timeout_s=lim["coder_max_minutes"] * 60)
-        except roles.RoleError as e:  # turn/time cap is an attempt limit: still verify whatever it left
-            result = {**(e.result or {}), "is_error": True, "aie_error": str(e)}
+        except (roles.RoleError, roles.AuthPaused) as e:  # turn/time cap is an attempt limit: verify what it left
+            err, result = e, {**(e.result or {}), "is_error": True, "aie_error": str(e)}
     finally:
         srv.shutdown()
         srv.server_close()
     (adir / "coder.json").write_text(json.dumps(result, indent=2))
+    # no patch.diff on these two paths: `aie resume` redoes implement
+    if not any(200 <= (r.get("status") or 0) < 300 for r in _jsonl(log)[before:]):
+        raise roles.RoleError(GATEWAY)  # outage, bad key, 429s: no reply ever reached the coder, not its failure
+    if isinstance(err, roles.AuthPaused):
+        raise err
     try:
         patch = workspace.extract_patch(snap, cdir)
     except ValueError as e:
@@ -266,12 +293,16 @@ def _verify(d, state, plan):
             # trusted dir, before any check: what the commit really changed (ignored files the patch carried excluded)
             touched = workspace._git("-C", str(vdir), "diff", "--name-only", state["base_sha"], sha).splitlines()
             (d / f"attempt-{n}" / "touched.json").write_text(json.dumps(touched))
+            # the committed diff (not the raw patch): reviewer, summary and base test hunks never see ignored junk
+            commit_diff = d / f"attempt-{n}" / "commit.diff"
+            subprocess.run(["git", "-C", str(vdir), "diff", "--no-renames", f"--output={commit_diff.resolve()}",
+                            state["base_sha"], sha], check=True, capture_output=True)
             evidence = checks.run(vdir, plan["checks"], sha)
             on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
             if on_base:
                 # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
                 # exist on base, or its check "fails on base" trivially. git runs before any check in this dir.
-                test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
+                test_patch = "".join(c for p, c in _file_chunks(commit_diff.read_text()) if _is_test(p))
                 bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
                 if test_patch:
                     workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
@@ -305,14 +336,19 @@ def _final(evidence, review, plan) -> str:
     return "needs_verification" if not hard and any(e["exit"] in COULD_NOT_RUN for e in evidence) else "blocked"
 
 
+def _review_due(d, state, plan) -> bool:
+    adir = d / f"attempt-{state['attempt']}"
+    return _needs_review(json.loads(_read(d / "evidence.json", "[]")), json.loads(_read(adir / "touched.json", "[]")),
+                         plan)
+
+
 def _code_review(d, state, cfg, plan):
     evidence = json.loads(_read(d / "evidence.json", "[]"))
-    adir = d / f"attempt-{state['attempt']}"
-    patch = _read(adir / "patch.diff")
-    if not _needs_review(evidence, json.loads(_read(adir / "touched.json", "[]")), plan):
+    if not _review_due(d, state, plan):
         v = {"verdict": "skipped"}
     else:
-        prompt = roles.render("code_reviewer", plan=_read(d / "plan.md"), diff=patch,
+        prompt = roles.render("code_reviewer", plan=_read(d / "plan.md"),
+                              diff=_read(d / f"attempt-{state['attempt']}" / "commit.diff"),
                               evidence=json.dumps(evidence, indent=2))
         v = _verdict(_claude_role(d, state, cfg, "code_reviewer", "code_review", prompt).get("result"))
     (d / "code_review.json").write_text(json.dumps(v, indent=2))
@@ -329,7 +365,7 @@ def _handback(d, state, plan, outcome, note=""):
     c = cost.write(d)
     state = ticket.load(d)
     n = state["attempt"]
-    patch = _read(d / f"attempt-{n}" / "patch.diff")
+    patch = _read(d / f"attempt-{n}" / "commit.diff")  # what was committed; none when it didn't apply
     evidence = json.loads(_read(d / "evidence.json", "[]"))
     review = json.loads(_read(d / "code_review.json", "{}"))
     calls = [f"- Proceeded: {u.get('question')} ({u.get('evidence')})" for u in plan.get("unknowns") or []
@@ -388,7 +424,8 @@ def _loop(d: Path):
             out = _final(json.loads(ev.read_text()), json.loads(rv.read_text()), plan) \
                 if ev.exists() and rv.exists() else "blocked"
             return _set(d, state, status="done", outcome=out, reason=None, step="handback", step_started=False)
-        if step not in ("verify", "handback") and state["spent_usd"] >= state["budget_usd"]:  # free steps run
+        free = step in ("verify", "handback") or (step == "code_review" and not _review_due(d, state, plan))
+        if not free and state["spent_usd"] >= state["budget_usd"]:
             return _pause(d, state, "budget")
         if step in ("ask", "plan_review"):  # ticket._done counts answers; the ask rules live here
             problems = ticket.validate_plan(plan)
