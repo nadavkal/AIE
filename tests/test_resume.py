@@ -143,3 +143,231 @@ def test_patch_split_and_test_files():
     assert "".join(c[1] for c in chunks) == p
     assert all(map(pipeline._is_test, ["tests/test_y.py", "pkg/tests/h.py", "a/conftest.py", "m_test.py", "test_m.py"]))
     assert not any(map(pipeline._is_test, ["src/x.py", "testing.py", "test_m.txt"]))
+    git = ("diff --git a/conftest.py b/conftest.py\nnew file mode 100644\nindex 0000000..1\n--- /dev/null\n"
+           "+++ b/conftest.py\n@@ -0,0 +1 @@\n+c\ndiff --git a/src/x.py b/src/x.py\nindex 1..2 100644\n"
+           "--- a/src/x.py\n+++ b/src/x.py\n@@ -1 +1 @@\n-a\n+b\n")
+    assert pipeline._file_chunks(git) == [("conftest.py", "--- /dev/null\n+++ b/conftest.py\n@@ -0,0 +1 @@\n+c\n"),
+                                          ("src/x.py", "--- a/src/x.py\n+++ b/src/x.py\n@@ -1 +1 @@\n-a\n+b\n")]
+    for gaps, want in ((5, ["5"]), ("x", ["x"]), ([1, "y"], ["1", "y"]), (None, [])):
+        v = pipeline._verdict(f'```json\n{json.dumps({"verdict": "fail", "gaps": gaps})}\n```')
+        assert v == {"verdict": "fail", "gaps": want}
+
+
+# ---- workspace + pipeline on real git repos (repos live under ~ because temp dirs are refused) ----------------
+
+import os
+import secrets
+import shutil
+from pathlib import Path
+
+from aie import workspace
+
+macos = pytest.mark.skipif(not shutil.which("sandbox-exec"), reason="sandbox-exec is macOS only")
+
+
+@pytest.fixture
+def home_dir(monkeypatch):
+    root = Path.home() / f".aie-test-{secrets.token_hex(4)}"
+    root.mkdir()
+    monkeypatch.setenv("AIE_HOME", str(root / "home"))
+    yield root
+    subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)  # snapshots are read-only
+    shutil.rmtree(root)
+
+
+def git_repo(path, files):
+    path.mkdir(parents=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(path), *a], check=True, capture_output=True, text=True).stdout
+    g("init", "-q", "-b", "main")
+    for name, text in files.items():
+        (path / name).write_text(text)
+    g("add", "-A")
+    g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "i")
+    return g
+
+
+def test_unedited_coder_dir_gives_empty_patch(home_dir):
+    git_repo(home_dir / "repo", {".gitattributes": ".git_archival.txt export-subst\nhidden.txt export-ignore\n",
+                                 ".git_archival.txt": "node: $Format:%H$\n", "hidden.txt": "h\n", "a.txt": "a\n"})
+    sha = subprocess.run(["git", "-C", str(home_dir / "repo"), "rev-parse", "HEAD"], check=True,
+                         capture_output=True, text=True).stdout.strip()
+    snap = workspace.snapshot(home_dir / "repo", sha, home_dir / "w" / "snapshot")
+    cdir = workspace.coder_dir(home_dir / "repo", sha, home_dir / "w" / "coder")
+    assert not (snap / ".git").exists() and (snap / "hidden.txt").exists()
+    assert workspace.extract_patch(snap, cdir) == ""
+    for junk in (".pytest_cache/x", "pkg/__pycache__/m.pyc", "p.egg-info/PKG-INFO"):  # never reach the patch
+        (cdir / junk).parent.mkdir(parents=True, exist_ok=True)
+        (cdir / junk).write_text("junk\n")
+    (cdir / "a.txt").write_text("b\n")
+    assert workspace.extract_patch(snap, cdir) == "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n"
+
+
+def test_checked_out_branch_is_a_clear_error(home_dir):
+    from aie import roles
+    g = git_repo(home_dir / "repo", {"a.txt": "a\n"})
+    sha = g("rev-parse", "HEAD").strip()
+    g("checkout", "-q", "-b", "aie/x")
+    with pytest.raises(roles.RoleError, match="aie/x is checked out in your repo; switch branches"):
+        workspace.verify_checkout(home_dir / "repo", sha, "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n", "aie/x",
+                                  home_dir / "v", message="m")
+
+
+PLAN = {"kind": "bug", "goal": "fix app", "files": ["app.txt"], "risk": None, "unknowns": [],
+        "checks": [{"cmd": "grep -q fixed app.txt", "proves": "app is fixed", "fails_on_base": True}]}
+ASK = {**PLAN, "unknowns": [{"question": "which word?", "decision": "ask", "evidence": "vague", "to": "default"}]}
+
+
+def pipeline_ticket(home_dir, monkeypatch, plans, edit="fixed\n", gateway_up=True):
+    """Real git, snapshot, verify, sandboxed checks and proxy; stubbed Claude roles, coder and Keychain."""
+    from aie import pipeline
+    git_repo(home_dir / "repo", {"app.txt": "bug\n"})
+    d = ticket.new("fix app", str(home_dir / "repo"))
+    calls = []
+
+    def run_claude(role, prompt, cwd, model, extra_args=(), *a, **k):
+        calls.append((role, prompt))
+        if role == "planner":
+            plan = plans.pop(0) if len(plans) > 1 else plans[0]
+            return {"result": f"the plan\n```json\n{json.dumps(plan)}\n```", "total_cost_usd": 0.01}
+        return {"result": '```json\n{"verdict": "pass", "gaps": []}\n```', "total_cost_usd": 0.01}
+
+    def run_coder(cdir, prompt, url, dummy, model, max_turns, timeout_s):
+        calls.append(("coder", prompt))
+        (cdir / "app.txt").write_text(edit)
+        (cdir / ".pytest_cache").mkdir(exist_ok=True)
+        (cdir / ".pytest_cache" / "junk").write_text("x\n")
+        if gateway_up:  # what the proxy logs for a 2xx upstream reply
+            with open(d / "usage.jsonl", "a") as f:
+                f.write(json.dumps({"ts": 0, "model": model, "status": 200, "usage": {}}) + "\n")
+        return {"result": "done", "is_error": False}
+
+    monkeypatch.setattr(pipeline.roles, "run_claude", run_claude)
+    monkeypatch.setattr(pipeline.workspace, "run_coder", run_coder)
+    monkeypatch.setattr(pipeline.proxy, "read_key", lambda item: "k")
+    return d, calls
+
+
+def roles_called(calls):
+    return [r for r, _ in calls]
+
+
+@macos
+def test_pipeline_merge_ready(home_dir, monkeypatch):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN])
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"]) == ("done", "merge_ready"), _read_all(d)
+    assert roles_called(calls) == ["planner", "plan_reviewer", "coder"]  # code review skipped: nothing to flag
+    show = subprocess.run(["git", "-C", str(home_dir / "repo"), "show", f"{s['branch']}:app.txt"],
+                          capture_output=True, text=True, check=True).stdout
+    assert show == "fixed\n"
+    assert ".pytest_cache" not in (d / "attempt-1" / "patch.diff").read_text()
+    commit = (d / "attempt-1" / "commit.diff").read_text()
+    assert "+fixed" in commit and ".pytest_cache" not in commit
+    summary = (d / "summary.md").read_text()
+    assert "`app.txt` +1 -1" in summary and ".pytest_cache" not in summary
+
+
+@macos
+def test_pipeline_repair_then_blocked(home_dir, monkeypatch):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN], edit="nope\n")
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"], s["attempt"]) == ("done", "blocked", 2)
+    assert roles_called(calls).count("coder") == 2
+    assert "grep -q fixed app.txt" in (d / "attempt-2" / "feedback.md").read_text()
+
+
+@macos
+def test_pipeline_ask_answer_replan(home_dir, monkeypatch):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [ASK, PLAN])
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["reason"]) == ("paused", "answer")
+    assert json.loads((d / "questions.jsonl").read_text())["text"] == "which word?"
+    (d / "answers.jsonl").write_text(json.dumps({"n": 1, "text": "use fixed", "ts": "t"}) + "\n")
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"]) == ("done", "merge_ready")
+    planner = [p for r, p in calls if r == "planner"]
+    assert len(planner) == 2 and "use fixed" in planner[1]
+
+
+@macos
+def test_pipeline_second_ask_round_proceeds(home_dir, monkeypatch):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [ASK])  # the planner always asks
+    pipeline.run(d)
+    (d / "answers.jsonl").write_text(json.dumps({"n": 1, "text": "use fixed", "ts": "t"}) + "\n")
+    pipeline.run(d)  # asks again -> told no more questions -> asks again -> proceeds on its assumption
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"]) == ("done", "merge_ready")
+    planner = [p for r, p in calls if r == "planner"]
+    assert len(planner) == 3 and pipeline.NO_MORE_ASKS in planner[2] and pipeline.NO_MORE_ASKS not in planner[1]
+    assert [u["decision"] for u in json.loads((d / "plan.json").read_text())["unknowns"]] == ["proceed"]
+    assert len((d / "questions.jsonl").read_text().splitlines()) == 1
+
+
+@macos
+def test_pipeline_budget_pause_and_raise(home_dir, monkeypatch):
+    from aie import cli, pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN])
+    s = ticket.load(d)
+    ticket.save(d, {**s, "budget_usd": 0.005})
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["reason"], s["spent_usd"]) == ("paused", "budget", 0.01)
+    assert roles_called(calls) == ["planner"]
+    monkeypatch.setattr(cli, "_start", lambda d: None)
+    cli.main(["resume", s["id"], "--budget", "1"])
+    assert ticket.load(d)["budget_usd"] == 1.0
+    pipeline.run(d)
+    assert ticket.load(d)["outcome"] == "merge_ready"
+
+
+@macos
+def test_pipeline_gateway_down_pauses(home_dir, monkeypatch):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN], gateway_up=False)
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["reason"]) == ("paused", "operator")
+    assert pipeline.GATEWAY in (d / "error.txt").read_text()
+    assert not (d / "attempt-1" / "patch.diff").exists() and not (d / "summary.md").exists()
+
+    def rate_limited(*a, **k):  # every upstream reply was a 429: Claude Code fails with "rate limit"
+        raise pipeline.roles.AuthPaused("api error: rate limit")
+    monkeypatch.setattr(pipeline.workspace, "run_coder", rate_limited)
+    pipeline.run(d)
+    assert ticket.load(d)["reason"] == "operator"  # gateway outage, not auth
+
+    def no_key(item):
+        raise RuntimeError("keychain item not readable")
+    monkeypatch.setattr(pipeline.proxy, "read_key", no_key)
+    pipeline.run(d)
+    assert ticket.load(d)["reason"] == "operator" and pipeline.GATEWAY in (d / "error.txt").read_text()
+
+
+def test_stop_kills_child_and_keeps_done(tmp_path, monkeypatch):
+    from aie import cli, pipeline, roles
+    d = make_ticket(tmp_path, monkeypatch)
+    child = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    monkeypatch.setattr(roles, "CHILD", child.pid)
+    with pytest.raises(SystemExit):
+        pipeline._on_stop(d)(15, None)
+    assert child.wait(timeout=5) == -9
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"]) == ("done", "stopped")
+    ticket.save(d, {**s, "outcome": "merge_ready"})
+    with pytest.raises(SystemExit):  # a finished ticket keeps its outcome
+        pipeline._on_stop(d)(15, None)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["stop", s["id"]])
+    assert e.value.code == 2 and ticket.load(d)["outcome"] == "merge_ready"
+
+
+def _read_all(d):
+    return {p.name: p.read_text()[:500] for p in d.iterdir() if p.is_file()}
