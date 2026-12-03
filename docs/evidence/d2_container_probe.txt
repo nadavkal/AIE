@@ -98,3 +98,86 @@ Follow-up checks (same day)
    leaves the coder container running until claude exits (proxy is gone, dummy token only): reported, not changed.
 4. The task image disappeared from the local store once during the session (another process); it was re-pulled with
    the same digest sha256:c6b5c884... .
+
+==== Fix round 1 re-probe (2026-12-03): supersedes the bind-mount design above ====
+Design now (controller ruling): per-ticket container `aie-<id>` from the task image (`docker run -d ... sleep infinity`,
+claude binary mounted :ro), the image's own /testbed (build artifacts kept), claude via `docker exec -i -w /testbed`
+with PATH=/opt/miniconda3/envs/testbed/bin:...; patch = `git add -A -N && git diff --binary` INSIDE that container,
+against the image's HEAD read from a fresh container; checks = fresh `docker run --rm -i --network none` with the patch
+applied by `git apply` inside; base = test hunks only; evidence sha = sha256 of the applied patch.
+Proxy bind still 127.0.0.1.
+
+Why the patch diffs against the image HEAD, not the host base_sha: the image's /testbed HEAD is an extra
+"SWE-bench" commit (ac2af65) on top of the task base_commit (091991b) that, among other things, makes every file
+mode 755. The host repo copy (reset to 091991b by other work during the session) gave a first patch with ~120
+`old mode 100644 / new mode 100755` entries. Diffing against the image's own HEAD removes that noise, and it is the
+same tree the check containers (and the grader) apply onto.
+
+-- direct calls (probe2: run_coder_container, container_patch, checks.run_container) --
+   proxy bind: 127.0.0.1
+   coder: {"is_error": false, "num_turns": 5, "result": "Step 2:\n```\ngrep_exit=1\n```\nNo env vars matched \"key\".\n\nStep 3:\n```\n/opt/miniconda3/envs/testbed\n```\n\nSteps 1 and 4 ran with no output. `requests/__init__.py` now has `# aie probe` appended (uncommitted)."}
+   (a) usage lines: 2 statuses: [200]
+   (b) 9Router key value in container env: False | dummy present: True | key-ish names: []
+   (e) coder Bash sys.prefix: /opt/miniconda3/envs/testbed
+   (c) patch from container:
+   diff --git a/requests/__init__.py b/requests/__init__.py
+   index d5e1956..e3d7f24 100755
+   --- a/requests/__init__.py
+   +++ b/requests/__init__.py
+   @@ -75,3 +75,4 @@ except ImportError:
+                pass
+    
+    logging.getLogger(__name__).addHandler(NullHandler())
+   +# aie probe
+   
+   timeout: no timeout?!
+   timeout: processes left in container: ['1:sleep infinity ']
+   (d) curl -m3 https://example.com exit 6 sha ad7b92f79c63 tail: oad   Total   Spent    Left  Speed
+     0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0curl: (6) Could not resolve host: example.com
+   (d) python -c "import requests" exit 0 sha ad7b92f79c63 tail: 
+   (d) tail -1 requests/__init__.py exit 0 sha ad7b92f79c63 tail: # aie probe
+   (f) sklearn: python -c "import sklearn; print(sklearn.__version__)" exit 0 tail: 0.20.dev0
+   Note "timeout: no timeout?!": in this final run claude finished the `sleep 300` prompt inside 40 s, so the timeout
+   path was not hit. In the previous run of the same code path (before the patch-base fix, KILL_ALL unchanged) it
+   was: "coder: timed out after 40s after 40 s", processes left in container: only `1:sleep infinity` plus two
+   zombies (sleep as PID 1 does not reap; documented as a shortcut, harmless).
+   Container env names (b), full list: same as the first probe (ANTHROPIC_* 5 values, IS_SANDBOX, DISABLE_TELEMETRY,
+   PATH, image conda vars, Claude Code's own CLAUDE_* vars); no name containing "key".
+
+-- pipeline route (probe3: ticket.new(mode="bench") -> _implement -> _verify -> _handback) --
+   ticket 20261203-174121-932e
+   _implement -> None
+   container after implement: aie-20261203-174121-932e
+   coder.json is_error: False
+   patch.diff:
+   diff --git a/requests/__init__.py b/requests/__init__.py
+   index d5e1956..e3d7f24 100755
+   --- a/requests/__init__.py
+   +++ b/requests/__init__.py
+   @@ -75,3 +75,4 @@ except ImportError:
+                pass
+    
+    logging.getLogger(__name__).addHandler(NullHandler())
+   +# aie probe
+   
+   commit.diff == patch.diff: True
+   touched.json: ["requests/__init__.py"]
+   evidence: {'cmd': "grep -q 'aie probe' requests/__init__.py", 'exit': 0, 'base': False} sha ad7b92f79c63 None
+   evidence: {'cmd': 'python -c "import requests"', 'exit': 0, 'base': False} sha ad7b92f79c63 None
+   evidence: {'cmd': "grep -q 'aie probe' requests/__init__.py", 'exit': 1, 'base': True} sha e3b0c44298fc False
+   usage statuses: [200, 200, 200]
+   container after handback: (removed)
+   aie/ branch in host repo: (none)
+
+Results (fix round 1)
+(a) PASS  proxy via host.docker.internal on a 127.0.0.1 bind: usage lines all 200 (2 direct, 3 pipeline).
+(b) PASS  `env | grep -i key` in the coder container: nothing (grep_exit=1); 9Router key value absent from the full
+          container env, dummy present.
+(c) PASS  coder edit to the image's /testbed comes back as a one-file patch from container_patch (no mode noise).
+(d) PASS  check container, patch applied: curl exit 6 (no network); `import requests` exit 0; the applied line is there.
+(e) PASS  coder Bash `python -c "import sys; print(sys.prefix)"` -> /opt/miniconda3/envs/testbed.
+(f) PASS  C extension: scikit-learn-10844 image, `python -c "import sklearn; print(sklearn.__version__)"` exit 0
+          (0.20.dev0) in a check container.
+Pipeline: container aie-<id> created by _implement, removed by _handback; commit.diff == patch.diff;
+touched.json from patch headers; base row ran with the (empty) test-hunk patch, sha = sha256(""); no aie/ branch.
+Spend: 3 coder runs + the earlier one, all DeepSeek, a few cents at most (not looked up exactly).

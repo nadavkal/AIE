@@ -232,9 +232,10 @@ def _implement(d, state, cfg, plan) -> str | None:
     """Returns a block reason when the coder dir can't be trusted (extract_patch refused it)."""
     adir = d / f"attempt-{state['attempt']}"
     adir.mkdir(exist_ok=True)
+    bench = state.get("mode") == "bench"
     snap = _snapshot(state)
     cdir = _work(state) / "coder"
-    if not cdir.exists():  # repair attempts (and a resumed attempt) reuse it as is: no git in it
+    if not bench and not cdir.exists():  # repair attempts (and a resumed attempt) reuse it as is: no git in it
         workspace.coder_dir(Path(state["repo"]), state["base_sha"], cdir)
     pc, lim = cfg["proxy"], cfg["limits"]
     dummy = secrets.token_hex(16)
@@ -252,12 +253,11 @@ def _implement(d, state, cfg, plan) -> str | None:
         coder_args = dict(model=cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
                           timeout_s=lim["coder_max_minutes"] * 60)
         try:
-            if state.get("mode") == "bench":  # Docker Desktop forwards host.docker.internal to the 127.0.0.1 bind (probed)
+            if bench:  # Docker Desktop forwards host.docker.internal to the 127.0.0.1 bind (probed)
                 b = state["bench"]
                 result = workspace.run_coder_container(
-                    cdir, image=b["image"], claude_bin=Path(b["claude_bin"]), prompt=prompt, dummy=dummy,
-                    proxy_url=f"http://host.docker.internal:{srv.server_address[1]}",
-                    name=f"aie-{state['id']}-{state['attempt']}", **coder_args)
+                    _container(state), image=b["image"], claude_bin=Path(b["claude_bin"]), prompt=prompt,
+                    dummy=dummy, proxy_url=f"http://host.docker.internal:{srv.server_address[1]}", **coder_args)
             else:
                 result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
                                              **coder_args)
@@ -273,7 +273,8 @@ def _implement(d, state, cfg, plan) -> str | None:
     if isinstance(err, roles.AuthPaused):
         raise err
     try:
-        patch = workspace.extract_patch(snap, cdir)
+        patch = (workspace.container_patch(_container(state), state["bench"]["image"]) if bench
+                 else workspace.extract_patch(snap, cdir))
     except ValueError as e:
         return f"coder dir refused: {e}"
     (adir / "patch.diff").write_text(patch)
@@ -290,6 +291,8 @@ def _verify(d, state, plan):
     patch = _read(d / f"attempt-{n}" / "patch.diff")
     if not patch.strip():
         evidence = [_failed("(aie) apply patch", "no change produced")]
+    elif state.get("mode") == "bench":
+        evidence = _verify_bench(d, state, plan, patch)
     else:
         vdir = _fresh(work / f"verify-{n}")
         goal = (plan.get("goal") or "change").strip().splitlines()[0][:72]
@@ -306,11 +309,7 @@ def _verify(d, state, plan):
             commit_diff = d / f"attempt-{n}" / "commit.diff"
             subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(vdir), "diff", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={commit_diff.resolve()}",
                             state["base_sha"], sha], check=True, capture_output=True)
-            run = checks.run
-            if state.get("mode") == "bench":
-                def run(wt, cs, sha, base=False):
-                    return checks.run_container(wt, cs, sha, state["bench"]["image"], base=base)
-            evidence = run(vdir, plan["checks"], sha)
+            evidence = checks.run(vdir, plan["checks"], sha)
             on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
             if on_base:
                 # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
@@ -319,9 +318,33 @@ def _verify(d, state, plan):
                 bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
                 if test_patch:
                     workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
-                for e in run(bdir, on_base, state["base_sha"], base=True):
+                for e in checks.run(bdir, on_base, state["base_sha"], base=True):
                     evidence.append({**e, "base_test_patch": bool(test_patch)})
     (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
+
+
+def _verify_bench(d, state, plan, patch) -> list[dict]:
+    """Bench mode: no host checkout or branch. Each check is a fresh task container with the patch applied inside;
+    base gets only the test hunks. commit.diff is the patch itself."""
+    adir, image = d / f"attempt-{state['attempt']}", state["bench"]["image"]
+    (adir / "touched.json").write_text(json.dumps(re.findall(r"^diff --git a/.* b/(.*)$", patch, re.M)))
+    (adir / "commit.diff").write_text(patch)
+    evidence = checks.run_container(patch, plan["checks"], image)
+    on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
+    if on_base:
+        test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
+        evidence += [{**e, "base_test_patch": bool(test_patch)}
+                     for e in checks.run_container(test_patch, on_base, image, base=True)]
+    return evidence
+
+
+def _container(state) -> str:
+    return f"aie-{state['id']}"
+
+
+def _bench_cleanup(state) -> None:
+    if state.get("mode") == "bench":
+        workspace.rm_container(_container(state))
 
 
 COULD_NOT_RUN = (126, 127, None)
@@ -400,6 +423,7 @@ def _handback(d, state, plan, outcome, note=""):
         f"- DeepSeek ${c['deepseek_usd']:.4f}, Claude ${c['claude_usd']:.4f}, total ${c['total_usd']:.4f}", ""])
     (d / "summary.md").write_text(text)
     _set(d, state, status="done", outcome=outcome, reason=None, step="handback", step_started=False)
+    _bench_cleanup(state)
 
 
 def _decide(d, state, plan) -> bool:
@@ -499,6 +523,7 @@ def run(d: Path) -> None:
                                       f"`{state['step']}`: {type(e).__name__}: {str(e)[:300]}\n"
                                       f"Traceback in `error.txt`.\n\nSpent: {spent}\n")
         _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
+        _bench_cleanup(state)
 
 
 def _on_stop(d: Path):
@@ -514,6 +539,7 @@ def _on_stop(d: Path):
         state = ticket.load(d)
         if state["status"] != "done":
             _set(d, state, status="done", outcome="stopped", reason=None, step_started=False)
+        _bench_cleanup(state)
         sys.exit(0)
     return handler
 
