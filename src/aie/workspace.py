@@ -2,6 +2,7 @@
 (SPECS section 4, DESIGN section 5)."""
 import json
 import os
+import stat
 import subprocess
 import tempfile
 import urllib.parse
@@ -59,6 +60,16 @@ def coder_dir(repo: Path, sha: str, dest: Path) -> Path:
 
 def extract_patch(snapshot: Path, coder_dir: Path) -> str:
     """Diff of the coder's files against the read-only snapshot, with a/ and b/ paths for `git apply -p1`."""
+    for root, dirs, files in os.walk(coder_dir, followlinks=False):
+        dirs[:] = [x for x in dirs if x != ".git"]  # matches diff's --exclude=.git at any depth
+        for name in files:
+            st = os.lstat(os.path.join(root, name))
+            if stat.S_ISLNK(st.st_mode):
+                continue
+            if not stat.S_ISREG(st.st_mode):  # FIFO, socket, device: diff could block on or read through it
+                raise ValueError(f"non-regular file in coder dir: {os.path.join(root, name)}")
+            if st.st_nlink > 1:  # a hardlink could smuggle a host file's content into the patch
+                raise ValueError(f"hardlinked file in coder dir: {os.path.join(root, name)}")
     # shortcut: text-only diff; binary changes dropped. --no-dereference: symlinks are never followed
     # (a coder symlink to ~/.ssh/... would otherwise be read into the patch); symlink changes are dropped too.
     p = subprocess.run(["diff", "-ruN", "--no-dereference", "--exclude=.git", str(snapshot), str(coder_dir)],
