@@ -1,4 +1,4 @@
-# SDD ledger — plan: /Users/nadavkal/repos/aie-oss/docs/PLAN_D2.md
+# SDD ledger — plan: ~/repos/aie-oss/docs/PLAN_D2.md
 Spec: docs/DESIGN.md + docs/SPECS.md; prior rulings: docs/D1_LEDGER.md
 Ruling: same review policy as D1 — reviews for safety task 1; bench tasks 2-4 verified by self-checks + live runs; Task 3 implemented in parallel with Task 1 (disjoint files, own-file staging) because gold filtering is long-running — cost if wrong: an index-lock retry.
 Task 1: implementer DONE_WITH_CONCERNS (ee57e5c, aa619ac): probe a-d pass, proxy reachable on 127.0.0.1 via host.docker.internal. Concerns: coder Bash uses base python not testbed env; bind-mounting a clean clone over /testbed drops image build artifacts (compiled extensions) → C-extension repos break; aie stop leaves coder container.

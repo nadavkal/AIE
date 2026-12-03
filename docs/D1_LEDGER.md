@@ -1,4 +1,4 @@
-# SDD ledger — plan: /Users/nadavkal/repos/aie-oss/docs/PLAN_D0-D1.md
+# SDD ledger — plan: ~/repos/aie-oss/docs/PLAN_D0-D1.md
 Spec: docs/DESIGN.md + docs/SPECS.md
 
 Task 1: complete (commits 5c5ebce, done inline before SDD start)
