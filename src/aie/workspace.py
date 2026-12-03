@@ -164,7 +164,10 @@ def coder_container(name: str, image: str, claude_bin: Path) -> str:
     return name
 
 
-def rm_container(name: str) -> None:
+def rm_container(name: str, transcript: Path | None = None) -> None:
+    """Remove the coder container, first copying its Claude transcript out for the bench network audit."""
+    if transcript is not None and not Path(transcript).exists():
+        _docker("cp", f"{name}:/root/.claude/projects", str(transcript))  # errors ignored: no container, no transcript
     _docker("rm", "-f", name)
 
 
@@ -179,7 +182,8 @@ def run_coder_container(name: str, image: str, claude_bin: Path, prompt: str, pr
     cmd = ["docker", "exec", "-i", "-w", "/testbed", *(x for k in passed for x in ("-e", k)),
            "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1", "-e", f"PATH={TESTBED_PATH}", name,
            "claude", "-p", "--model", model, "--max-turns", str(max_turns), "--output-format", "json",
-           "--permission-mode", "bypassPermissions", "--strict-mcp-config"]
+           "--permission-mode", "bypassPermissions", "--strict-mcp-config",
+           "--tools", TOOLS.replace(" ", ",")]  # no WebFetch/WebSearch: the upstream fix is one fetch away
     env = {**{k: os.environ[k] for k in DOCKER_ENV if k in os.environ}, **passed}
     p = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, start_new_session=True)

@@ -110,7 +110,9 @@ def _file_chunks(patch: str) -> list[tuple[str, str]]:
     a removed line that starts with '-- ' is never mistaken for a file header. Outside hunks only ---/+++/@@/\\ lines
     are kept: git's `diff --git`/`index`/mode lines would otherwise trail the previous file's chunk."""
     chunks, cur, old, new = [], None, 0, 0
-    for line in patch.splitlines(keepends=True):
+    for line in re.split(r"(?<=\n)", patch):  # not splitlines: it also splits on \x0c, \x1c.. inside a line
+        if not line:
+            continue
         if old <= 0 and new <= 0 and line.startswith("--- "):
             cur = [line]
             chunks.append(cur)
@@ -145,7 +147,7 @@ def _is_test(path: str) -> bool:
 def _diffstat(patch: str) -> str:
     rows = []
     for path, chunk in _file_chunks(patch):
-        lines = chunk.splitlines()[2:]
+        lines = chunk.split("\n")[2:]
         add = sum(1 for x in lines if x.startswith("+"))
         rem = sum(1 for x in lines if x.startswith("-"))
         rows.append(f"- `{path}` +{add} -{rem}")
@@ -344,9 +346,9 @@ def _container(state) -> str:
     return f"aie-{state['id']}"
 
 
-def _bench_cleanup(state) -> None:
+def _bench_cleanup(d, state) -> None:
     if state.get("mode") == "bench":
-        workspace.rm_container(_container(state))
+        workspace.rm_container(_container(state), d / "coder_transcript")
 
 
 COULD_NOT_RUN = (126, 127, None)
@@ -424,9 +426,9 @@ def _handback(d, state, plan, outcome, note=""):
         "## Open judgment calls", "\n".join(calls) or "- (none)", "",
         f"## Time and cost\n- Elapsed: {secs / 60:.1f} min",
         f"- DeepSeek ${c['deepseek_usd']:.4f}, Claude ${c['claude_usd']:.4f}, total ${c['total_usd']:.4f}", ""])
-    (d / "summary.md").write_text(text)
+    (d / "summary.md").write_text(text, errors="surrogateescape")  # the diffstat paths come from the patch
     _set(d, state, status="done", outcome=outcome, reason=None, step="handback", step_started=False)
-    _bench_cleanup(state)
+    _bench_cleanup(d, state)
 
 
 def _decide(d, state, plan) -> bool:
@@ -526,7 +528,7 @@ def run(d: Path) -> None:
                                       f"`{state['step']}`: {type(e).__name__}: {str(e)[:300]}\n"
                                       f"Traceback in `error.txt`.\n\nSpent: {spent}\n")
         _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
-        _bench_cleanup(state)
+        _bench_cleanup(d, state)
 
 
 def _on_stop(d: Path):
@@ -544,7 +546,7 @@ def _on_stop(d: Path):
             _set(d, state, status="done", outcome="stopped", reason=None, step_started=False)
         if checks.CONTAINER:  # killing the docker CLI leaves its check container running
             subprocess.run(["docker", "kill", checks.CONTAINER], capture_output=True)
-        _bench_cleanup(state)
+        _bench_cleanup(d, state)
         sys.exit(0)
     return handler
 
