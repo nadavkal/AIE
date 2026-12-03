@@ -1,0 +1,68 @@
+"""Sandboxed check runner and merge outcome (SPECS section 4). Check commands are LLM-written: untrusted."""
+import os
+import signal
+import subprocess
+import tempfile
+from pathlib import Path
+
+# shortcut: sandbox-exec (macOS only, deprecated); bubblewrap on Linux when Linux support lands
+# Operation names must match exactly: an allow of file-read* does not undo a deny of file-read-data (probe-verified).
+# Reads of ~ are denied except wt; metadata (stat) stays allowed or pytest's config search up the tree crashes.
+# No mach-lookup: blocks Keychain/securityd and other daemons; Apple Events are refused too.
+PROFILE = """(version 1)
+(allow default)
+(deny network*)
+(deny mach-lookup)
+(deny appleevent-send)
+(deny file-read-data file-read-xattr (subpath (param "HOME")))
+(allow file-read-data file-read-metadata file-read-xattr (subpath (param "WT")))
+(deny file-write*)
+(allow file-write* (subpath (param "WT")) (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath (param "TMP"))
+       (literal "/dev/null") (regex #"^/dev/tty") (regex #"^/dev/fd/"))
+"""
+CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD and GIT_CONFIG_GLOBAL below
+
+
+def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: int = 600) -> list[dict]:
+    """Run each check in wt under the sandbox. wt must be a trusted clone already at sha that no check has run in:
+    git runs here first to bind the evidence to sha. Never call twice on the same dir."""
+    wt = Path(os.path.realpath(wt))
+    head = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
+                          check=True, capture_output=True, text=True).stdout.strip()
+    if head != sha:
+        raise ValueError(f"{wt} is at {head}, not {sha}")
+    home = os.path.realpath(os.environ.get("HOME") or Path.home())
+    tmp = tempfile.gettempdir()
+    env = {**{k: os.environ[k] for k in CHECK_ENV if k in os.environ}, "TMPDIR": tmp, "PWD": str(wt),
+           "GIT_CONFIG_GLOBAL": "/dev/null"}  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
+    sandbox = ["sandbox-exec", "-D", f"HOME={home}", "-D", f"WT={wt}", "-D", f"TMP={os.path.realpath(tmp)}",
+               "-p", PROFILE, "/bin/bash", "-lc"]
+    evidence = []
+    for c in checks:
+        p = subprocess.Popen([*sandbox, c["cmd"]], cwd=wt, env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            out, code = p.communicate(timeout=timeout_s)[0], p.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            try:
+                out = p.communicate(timeout=10)[0]
+            except subprocess.TimeoutExpired as e:  # a child left the group and still holds the pipe
+                out = e.output or b""
+            code = None  # timed out: neither a pass nor a fail on base
+        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
+                         "tail": out.decode(errors="replace")[-2000:], "base": base})
+    return evidence
+
+
+def outcome(evidence: list[dict], plan: dict) -> str:
+    """merge_ready only if every plan check passed (non-base, exit 0) and every fails_on_base check failed on base.
+    Missing evidence fails closed."""
+    def seen(cmd, base):
+        return [e["exit"] for e in evidence if e["cmd"] == cmd and e["base"] is base]
+    passed = all(e["exit"] == 0 for e in evidence if not e["base"])
+    for c in plan.get("checks") or []:
+        passed = passed and bool(seen(c["cmd"], False))
+        if c.get("fails_on_base"):
+            passed = passed and any(x not in (0, None) for x in seen(c["cmd"], True))
+    return "merge_ready" if passed and plan.get("checks") else "needs_verification"
