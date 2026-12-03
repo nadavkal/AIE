@@ -1,4 +1,4 @@
-D2 Task 1 live container probe, 2026-12-03, Docker Desktop 29.8.1 on macOS (Apple silicon, linux/amd64 emulation)
+D2 Task 1 live container probe, 2026-12-03, Docker Desktop 29.8.1 on macOS arm64 (uname -m), linux/amd64 emulation
 
 Setup
 - Linux binary: bench/claude_bin.ensure() -> ~/.aie/bin/claude-linux-x64, `claude 2.1.335` (pinned; version printed by
@@ -48,5 +48,53 @@ Results
 (d) PASS: checks.run_container (--network none): `curl -m3 https://example.com` exit 6 (could not resolve host);
     `python -c "import requests"` exit 0 (testbed env activated).
 
-Spend: 2 DeepSeek calls, ~17K input / ~600 output tokens (Claude Code's own price table reported $0.061; real
-DeepSeek cost is a fraction of a cent to cents). Claude Code printed no blocking errors.
+Spend: 2 DeepSeek calls, ~17K input / ~600 output tokens (Claude Code's own price table reported $0.061; the real
+DeepSeek charge was not looked up). stderr of the coder container was not captured.
+
+Follow-up checks (same day)
+1. Pipeline branches, through a real ticket: ticket.new(..., mode="bench") on the extracted repo, state["bench"] set,
+   then pipeline._implement and pipeline._verify with a 2-check plan (one fails_on_base). coder_max_turns lowered to 6.
+   ticket 20261203-172944-87b5 mode bench
+   _implement -> None
+   containers seen: ['aie-20261203-172944-87b5-1', 'aie-check-a6206799b27e']
+   coder.json is_error: True
+   patch.diff:
+   --- a/requests/__init__.py
+   +++ b/requests/__init__.py
+   @@ -75,3 +75,4 @@
+                pass
+    
+    logging.getLogger(__name__).addHandler(NullHandler())
+   +# aie probe
+   --- a/requests/packages/urllib3/_collections.py
+   +++ b/requests/packages/urllib3/_collections.py
+   @@ -1,4 +1,7 @@
+   -from collections import Mapping, MutableMapping
+   +try:
+   +    from collections.abc import Mapping, MutableMapping
+   +except ImportError:
+   +    from collections import Mapping, MutableMapping
+    try:
+        from threading import RLock
+    except ImportError: # Platform-specific: No threads available
+   
+   evidence: {'cmd': "grep -q 'aie probe' requests/__init__.py", 'exit': 0, 'base': False} False
+   evidence: {'cmd': 'python -c "import requests"', 'exit': 0, 'base': False} False
+   evidence: {'cmd': "grep -q 'aie probe' requests/__init__.py", 'exit': 1, 'base': True} True
+   usage statuses: [200, 200, 200, 200, 200, 200]
+   Result: PASS for wiring. Coder container named aie-<ticket>-1; head checks ran in containers (exit 0, 0); the base run
+   ran in a container with base_test_patch recorded (exit 1, as expected); 6 proxy calls, all 200.
+   coder.json is_error=True: subtype error_max_turns (7 turns > cap 6); _implement still extracted the patch, as designed.
+   FINDING: the coder also rewrote requests/packages/urllib3/_collections.py. Cause: Claude Code's Bash in the container
+   uses /opt/miniconda3/bin/python (3.11, base env), not the testbed env (3.9.20), so `import requests` fails there and
+   the coder "fixes" it. The brief's docker command does not activate testbed for the coder. Verified candidate fix (not
+   applied, outside the verbatim command): `-e BASH_ENV=/root/.bashrc` -> plain `bash -c` gets
+   /opt/miniconda3/envs/testbed/bin/python and imports /testbed/requests. Needs a coder re-probe if adopted.
+2. checks.run_container timeout: `sleep 60` with timeout_s=8 -> exit None after 8.1 s; `docker ps -a` shows no aie-check-*
+   left (docker kill + --rm worked).
+3. Stale container: SIGKILL of the docker CLI's process group leaves the container running (confirmed with a sleep 60
+   container). A resume of the same attempt would then hit a name conflict. Fixed in run_coder_container with
+   `docker rm -f <name>` before `docker run`. The pipeline's _on_stop still kills only the CLI group, so `aie stop`
+   leaves the coder container running until claude exits (proxy is gone, dummy token only): reported, not changed.
+4. The task image disappeared from the local store once during the session (another process); it was re-pulled with
+   the same digest sha256:c6b5c884... .
