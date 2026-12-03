@@ -67,7 +67,7 @@ def _free_image(iid):
 def _dirty_testbed(iid) -> str:
     r = subprocess.run(["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64", image_name(iid),
                         "git", "-C", "/testbed", "status", "--porcelain"], capture_output=True, text=True)
-    return "; ".join(r.stdout.split("\n")).strip("; ")[:300] if r.returncode == 0 else f"error: {r.stderr[:100]}"
+    return "; ".join(l for l in r.stdout.split("\n") if l)[:300] if r.returncode == 0 else f"error: {r.stderr[:100]}"
 
 
 def _answer(d, iid) -> int:

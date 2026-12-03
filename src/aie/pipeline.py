@@ -526,7 +526,7 @@ def run(d: Path) -> None:
         state = ticket.load(d)
         (d / "summary.md").write_text(f"# Ticket {state['id']}: blocked\n\nStopped by an error in step "
                                       f"`{state['step']}`: {type(e).__name__}: {str(e)[:300]}\n"
-                                      f"Traceback in `error.txt`.\n\nSpent: {spent}\n")
+                                      f"Traceback in `error.txt`.\n\nSpent: {spent}\n", errors="surrogateescape")
         _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
         _bench_cleanup(d, state)
 
