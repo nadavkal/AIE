@@ -122,6 +122,7 @@ Exit codes: 0 means ok, 2 means bad input, 3 means the ticket wasn't found.
 - `gold.csv`: `instance_id, gold_resolved, reason`.
 - `sets.json`: `{"tune": [20 ids], "scored": [50 ids]}`, plus a sha256, frozen before tuning.
 - `results.csv`:
-  - `instance_id, set, resolved, aie_outcome, questions_asked, deepseek_usd, claude_usd, wall_s, failure_category`;
+  - `instance_id, set, resolved, aie_outcome, questions_asked, deepseek_usd, claude_usd, wall_s, failure_category, ticket, rerun_of, net_flags, dirty_testbed, aie_commit`;
+  - `rerun_of` names the first attempt when a harness/auth/grader row was re-run once; `net_flags` counts network-ish commands in the coder transcript (0 expected);
   - `failure_category` is one of `agent`, `requirements`, `environment`, `harness`, `grader`, `auth`, `budget`.
 - Headline: `resolved` count / 50 for `set=scored`, compared with 61.6%.
