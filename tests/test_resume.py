@@ -217,10 +217,11 @@ PLAN = {"kind": "bug", "goal": "fix app", "files": ["app.txt"], "risk": None, "u
 ASK = {**PLAN, "unknowns": [{"question": "which word?", "decision": "ask", "evidence": "vague", "to": "default"}]}
 
 
-def pipeline_ticket(home_dir, monkeypatch, plans, edit="fixed\n", gateway_up=True):
+def pipeline_ticket(home_dir, monkeypatch, plans, edit="fixed\n", gateway_up=True, repo_files=None, extra=None,
+                    usage=None):
     """Real git, snapshot, verify, sandboxed checks and proxy; stubbed Claude roles, coder and Keychain."""
     from aie import pipeline
-    git_repo(home_dir / "repo", {"app.txt": "bug\n"})
+    git_repo(home_dir / "repo", {"app.txt": "bug\n", **(repo_files or {})})
     d = ticket.new("fix app", str(home_dir / "repo"))
     calls = []
 
@@ -236,9 +237,12 @@ def pipeline_ticket(home_dir, monkeypatch, plans, edit="fixed\n", gateway_up=Tru
         (cdir / "app.txt").write_text(edit)
         (cdir / ".pytest_cache").mkdir(exist_ok=True)
         (cdir / ".pytest_cache" / "junk").write_text("x\n")
+        for name, text in (extra or {}).items():
+            (cdir / name).parent.mkdir(parents=True, exist_ok=True)
+            (cdir / name).write_text(text)
         if gateway_up:  # what the proxy logs for a 2xx upstream reply
             with open(d / "usage.jsonl", "a") as f:
-                f.write(json.dumps({"ts": 0, "model": model, "status": 200, "usage": {}}) + "\n")
+                f.write(json.dumps({"ts": 0, "model": model, "status": 200, "usage": usage or {}}) + "\n")
         return {"result": "done", "is_error": False}
 
     monkeypatch.setattr(pipeline.roles, "run_claude", run_claude)
@@ -267,6 +271,24 @@ def test_pipeline_merge_ready(home_dir, monkeypatch):
     assert "+fixed" in commit and ".pytest_cache" not in commit
     summary = (d / "summary.md").read_text()
     assert "`app.txt` +1 -1" in summary and ".pytest_cache" not in summary
+
+
+@macos
+def test_pipeline_reviewer_summary_base_use_committed_diff(home_dir, monkeypatch):
+    from aie import pipeline
+    plan = {**PLAN, "checks": [{"cmd": "sh tests/check.sh", "proves": "fixed", "fails_on_base": True}]}
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [plan], repo_files={".gitignore": "build/\n"},
+                               extra={"build/out.txt": "ignored\n", "tests/check.sh": "grep -q fixed app.txt\n"})
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert (s["status"], s["outcome"]) == ("done", "merge_ready"), _read_all(d)
+    assert "build/out.txt" in (d / "attempt-1" / "patch.diff").read_text()  # the raw patch carries it
+    review = [p for r, p in calls if r == "code_reviewer"]
+    assert len(review) == 1 and "tests/check.sh" in review[0]  # due: tests/check.sh is outside plan files
+    for text in (review[0], (d / "attempt-1" / "commit.diff").read_text(), (d / "summary.md").read_text()):
+        assert "build/out.txt" not in text
+    base = [e for e in json.loads((d / "evidence.json").read_text()) if e["base"]]
+    assert [(e["exit"], e["base_test_patch"]) for e in base] == [(1, True)]  # test hunk applied on base
 
 
 @macos
@@ -314,7 +336,7 @@ def test_pipeline_second_ask_round_proceeds(home_dir, monkeypatch):
 @macos
 def test_pipeline_budget_pause_and_raise(home_dir, monkeypatch):
     from aie import cli, pipeline
-    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN])
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN], usage={"output_tokens": 1_000_000})
     s = ticket.load(d)
     ticket.save(d, {**s, "budget_usd": 0.005})
     pipeline.run(d)
@@ -322,10 +344,12 @@ def test_pipeline_budget_pause_and_raise(home_dir, monkeypatch):
     assert (s["status"], s["reason"], s["spent_usd"]) == ("paused", "budget", 0.01)
     assert roles_called(calls) == ["planner"]
     monkeypatch.setattr(cli, "_start", lambda d: None)
-    cli.main(["resume", s["id"], "--budget", "1"])
-    assert ticket.load(d)["budget_usd"] == 1.0
-    pipeline.run(d)
-    assert ticket.load(d)["outcome"] == "merge_ready"
+    cli.main(["resume", s["id"], "--budget", "0.1"])
+    assert ticket.load(d)["budget_usd"] == 0.1
+    pipeline.run(d)  # the coder spends $0.20: over budget, but verify, a skipped review and handback are free
+    s = ticket.load(d)
+    assert (s["outcome"], s["spent_usd"]) == ("merge_ready", 0.22)
+    assert roles_called(calls) == ["planner", "plan_reviewer", "coder"]
 
 
 @macos
