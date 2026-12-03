@@ -34,6 +34,8 @@ def _usage(data: bytes, ctype: str):
             ev = json.loads(line[5:])
         except ValueError:
             continue
+        if not isinstance(ev, dict):
+            continue
         if ev.get("type") == "message_start":
             usage.update(ev.get("message", {}).get("usage") or {})
         elif ev.get("type") == "message_delta":
@@ -43,7 +45,7 @@ def _usage(data: bytes, ctype: str):
 
 def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usage_log: Path,
           bind: str = "127.0.0.1") -> ThreadingHTTPServer:
-    up = urllib.parse.urlsplit(upstream)
+    key, up = key.strip(), urllib.parse.urlsplit(upstream)
     conn_cls = http.client.HTTPSConnection if up.scheme == "https" else http.client.HTTPConnection
     lock = threading.Lock()
 
@@ -60,8 +62,9 @@ def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usa
             auth = self.headers.get("Authorization", "")
             if not hmac.compare_digest(auth.encode(), f"Bearer {dummy_token}".encode()):
                 return self._fail(401, "bad token")
-            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(n) if n >= 0 else b"x"
                 model = json.loads(body).get("model")
             except (ValueError, AttributeError):
                 return self._fail(400, "body must be a JSON object")
@@ -73,7 +76,7 @@ def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usa
             try:
                 conn.request("POST", up.path.rstrip("/") + self.path, body=body, headers=hdrs)
                 resp = conn.getresponse()
-            except OSError:
+            except Exception:  # http.client errors may echo header values (the key): fixed text only
                 conn.close()
                 return self._fail(502, "upstream unreachable")
             ctype = resp.getheader("Content-Type", "")
