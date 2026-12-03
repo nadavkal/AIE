@@ -9,11 +9,14 @@ from pathlib import Path
 # Operation names must match exactly: an allow of file-read* does not undo a deny of file-read-data (probe-verified).
 # Reads of ~ are denied except wt; metadata (stat) stays allowed or pytest's config search up the tree crashes.
 # No mach-lookup: blocks Keychain/securityd and other daemons; Apple Events are refused too.
+# Signals only within the sandbox: (target others) parses but does not block (probe-verified).
 PROFILE = """(version 1)
 (allow default)
 (deny network*)
 (deny mach-lookup)
 (deny appleevent-send)
+(deny signal)
+(allow signal (target same-sandbox))
 (deny file-read-data file-read-xattr (subpath (param "HOME")))
 (allow file-read-data file-read-metadata file-read-xattr (subpath (param "WT")))
 (deny file-write*)
@@ -36,7 +39,7 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
     env = {**{k: os.environ[k] for k in CHECK_ENV if k in os.environ}, "TMPDIR": tmp, "PWD": str(wt),
            "GIT_CONFIG_GLOBAL": "/dev/null"}  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
     sandbox = ["sandbox-exec", "-D", f"HOME={home}", "-D", f"WT={wt}", "-D", f"TMP={os.path.realpath(tmp)}",
-               "-p", PROFILE, "/bin/bash", "-lc"]
+               "-p", PROFILE, "/bin/bash", "-c"]  # not -l: /etc/profile path_helper puts /usr/bin first
     evidence = []
     for c in checks:
         p = subprocess.Popen([*sandbox, c["cmd"]], cwd=wt, env=env, stdin=subprocess.DEVNULL,
