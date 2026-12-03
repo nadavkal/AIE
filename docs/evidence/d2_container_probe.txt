@@ -1,0 +1,52 @@
+D2 Task 1 live container probe, 2026-12-03, Docker Desktop 29.8.1 on macOS (Apple silicon, linux/amd64 emulation)
+
+Setup
+- Linux binary: bench/claude_bin.ensure() -> ~/.aie/bin/claude-linux-x64, `claude 2.1.335` (pinned; version printed by
+  `docker run --platform linux/amd64 -v bin:/c:ro debian:bookworm-slim /c --version`).
+- Host repo: requests-2317 /testbed extracted via docker create + docker cp to ~/.aie/work/bench-repos/psf__requests-2317,
+  .git/hooks removed. Image swebench/sweb.eval.x86_64.psf_1776_requests-2317:latest.
+- Coder: workspace.run_coder_container (container name aie-probe-d2-1), model openrouter/deepseek/deepseek-v4.1-flash-1017,
+  max_turns 8. Proxy: aie.proxy.serve with the DEFAULT bind 127.0.0.1; coder URL http://host.docker.internal:<port>.
+
+Proxy bind decision: 127.0.0.1 (no 0.0.0.0 needed).
+- Pre-check: `python3 -m http.server --bind 127.0.0.1` on the host; from the task container
+  `curl http://host.docker.internal:28777/` -> 200. Docker Desktop forwards host.docker.internal to host loopback.
+- Note: 9Router itself listens on *:20128, so the earlier spike did not prove loopback forwarding; this probe does.
+- SPECS section 5 says "binds the host's Docker address"; on Docker Desktop that is satisfied by the loopback bind.
+
+Raw probe output
+proxy bind: ('127.0.0.1', 63676)
+coder result: {"is_error": false, "num_turns": 4, "result": "```\ngrep_exit=1\n```\n\nNo environment variables matched `key`; `grep` found nothing. All three commands ran; step 1 wrote `/testbed/.probe_env`, step 3 appended `# aie probe` to `/testbed/requests/__init__.py`.", "total_cost_usd": 0.06084}
+(a) usage lines: 2 statuses: [200]
+(b) container env names: ['AI_AGENT', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL', 'CLAUDECODE', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_EFFORT', 'CLAUDE_PID', 'CONDA_DEFAULT_ENV', 'CONDA_EXE', 'CONDA_PREFIX', 'CONDA_PROMPT_MODIFIER', 'CONDA_PYTHON_EXE', 'CONDA_SHLVL', 'COREPACK_ENABLE_AUTO_PIN', 'DISABLE_TELEMETRY', 'GIT_EDITOR', 'HOME', 'HOSTNAME', 'IS_SANDBOX', 'NoDefaultCurrentDirectoryInExePath', 'PATH', 'PWD', 'SHELL', 'SHLVL', 'TZ', '_', '_CE_CONDA', '_CE_M']
+(b) 9Router key value present in container env: False | dummy present: True
+(b) key-ish lines: []
+(c) host patch:
+--- a/requests/__init__.py
++++ b/requests/__init__.py
+@@ -75,3 +75,4 @@
+             pass
+ 
+ logging.getLogger(__name__).addHandler(NullHandler())
++# aie probe
+
+(d) curl -m3 https://example.com exit 6 tail: Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0curl: (6) Could not resolve host: example.com
+(d) python -c "import requests" exit 0 tail: 
+
+usage.jsonl (status model input_tokens output_tokens)
+200 openrouter/deepseek/deepseek-v4.1-flash-1017 14575 411
+200 openrouter/deepseek/deepseek-v4.1-flash-1017 2271 208
+
+Results
+(a) PASS: proxy reachable from the container through host.docker.internal with a 127.0.0.1 bind: 2 usage lines, both 200.
+(b) PASS: `env | grep -i key` inside the coder container matched nothing (grep_exit=1). The full container env was
+    written to a file and checked on the host: the 9Router key value is absent; the dummy token is present as
+    ANTHROPIC_AUTH_TOKEN. Only the listed -e names plus image/Claude Code vars are set.
+(c) PASS: the coder appended `# aie probe` to /testbed/requests/__init__.py; workspace.extract_patch on the host
+    coder dir shows that hunk.
+(d) PASS: checks.run_container (--network none): `curl -m3 https://example.com` exit 6 (could not resolve host);
+    `python -c "import requests"` exit 0 (testbed env activated).
+
+Spend: 2 DeepSeek calls, ~17K input / ~600 output tokens (Claude Code's own price table reported $0.061; real
+DeepSeek cost is a fraction of a cent to cents). Claude Code printed no blocking errors.
