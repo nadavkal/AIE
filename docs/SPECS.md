@@ -42,8 +42,9 @@ Rules:
 | `questions.jsonl` / `answers.jsonl` | runtime | `{n, to, text, ts}` |
 | `plan_review.json` / `code_review.json` | reviewers | `{verdict: "pass"|"fail", gaps: [str]}` |
 | `attempt-<n>/patch.diff`, `attempt-<n>/coder.json` | runtime | the diff, and the raw `claude -p` JSON |
-| `evidence.json` | runtime | `[{sha, cmd, exit, tail, base: bool}]` |
-| `usage.jsonl` | proxy | `{ts, model, usage}`, one line per response |
+| `evidence.json` | runtime | `[{sha, cmd, exit, tail, base: bool, base_test_patch: bool}]` |
+| `attempt-<n>/commit.diff`, `attempt-<n>/touched.json` | runtime | trusted `git diff base sha` and changed paths, made before any check runs |
+| `usage.jsonl` | proxy | `{ts, model, status, usage}`, one line per upstream response |
 | `cost.json` | runtime | `{deepseek_usd, claude_usd, total_usd}` |
 | `summary.md` | runtime | the handback summary |
 | `verify.json` | `aie verify` | `{sha, verdict, note, operator_minutes}` |
@@ -53,7 +54,7 @@ Rules:
 {"id": "...", "mode": "local|bench", "repo": "/abs/path", "base_sha": "...", "branch": "aie/<id>",
  "status": "running|paused|done", "step": "plan|ask|plan_review|implement|verify|code_review|repair|handback",
  "step_started": true, "reason": null, "outcome": null,
- "attempt": 1, "plan_revisions": 0, "budget_usd": 2.0, "spent_usd": 0.0,
+ "attempt": 1, "plan_revisions": 0, "ask_rounds": 0, "budget_usd": 2.0, "spent_usd": 0.0,
  "started_at": "...", "updated_at": "...", "pid": 12345}
 ```
 - `reason` is one of `answer`, `budget`, `auth`, `operator`. It's set only when the status is `paused`.
@@ -76,6 +77,7 @@ Validity:
 An invalid reply counts as a failed plan review.
 
 ## 4. Role calls
+- **Prompts go on stdin**, never argv.
 - **Claude roles:**
   ```
   claude -p <prompt> --model <m> --tools Read,Grep,Glob --output-format json
@@ -110,7 +112,8 @@ An invalid reply counts as a failed plan review.
 | `aie answer <id> "<text>"` | records the answer; resumes the runner if it's paused for an answer | ok |
 | `aie revise <id> "<text>"` | appends the change request; goes back to implement | ok |
 | `aie verify <id> pass\|fail "<note>"` | writes `verify.json` against the current SHA | ok |
-| `aie resume <id>` / `aie stop <id>` | starts the runner / sends SIGTERM and sets outcome `stopped` | ok |
+| `aie resume <id> [--budget X]` | starts the runner (optionally raising the budget); refuses if already running | ok |
+| `aie stop <id>` | SIGTERM to the runner, which kills its current child and sets outcome `stopped`; refuses a done ticket (exit 2) | ok |
 
 Exit codes: 0 means ok, 2 means bad input, 3 means the ticket wasn't found.
 
