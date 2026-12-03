@@ -155,6 +155,8 @@ def run_coder_container(coder_dir: Path, image: str, claude_bin: Path, prompt: s
            image, "claude", "-p", "--model", model, "--max-turns", str(max_turns), "--output-format", "json",
            "--permission-mode", "bypassPermissions", "--strict-mcp-config"]
     env = {**{k: os.environ[k] for k in DOCKER_ENV if k in os.environ}, **passed}
+    # a container left by a killed runner (SIGKILL of the CLI doesn't stop it) would block this name on resume
+    subprocess.run(["docker", "rm", "-f", name], capture_output=True)
     p = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, start_new_session=True)
     roles.CHILD = p.pid
