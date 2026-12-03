@@ -91,7 +91,7 @@ def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usa
                     self.wfile.flush()
             finally:
                 conn.close()
-                rec = {"ts": time.time(), "model": model, "usage": _usage(bytes(data), ctype)}
+                rec = {"ts": time.time(), "model": model, "status": resp.status, "usage": _usage(bytes(data), ctype)}
                 with lock, open(usage_log, "a") as f:
                     f.write(json.dumps(rec) + "\n")
 
