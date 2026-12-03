@@ -155,3 +155,48 @@ Code review: skipped
 }```
 
 Known cosmetic defect: summary 'What changed' lists .pytest_cache files from the raw patch; the commit (git clean) correctly excludes them.
+
+## Rerun after final-review fix wave (ticket 20261203-171130-0183)
+
+done / merge_ready, attempt 1, 0.9 min, $0.0775 (DeepSeek $0.0009, Claude $0.0766). Branch commit a49406f, 2 files. Summary now lists only real files (commit.diff); coder prompt via stdin worked through the proxy.
+
+```json
+[
+  {
+    "sha": "a49406fe88b514d4e5a145fc69994286946ccecd",
+    "cmd": "python -c \"from slugkit import slugify; r = slugify('Hello  World'); assert r == 'hello-world', r\"",
+    "exit": 0,
+    "tail": "",
+    "base": false
+  },
+  {
+    "sha": "a49406fe88b514d4e5a145fc69994286946ccecd",
+    "cmd": "python -c \"from slugkit import slugify; r = slugify('Hello    big   World'); assert r == 'hello-big-world', r\"",
+    "exit": 0,
+    "tail": "",
+    "base": false
+  },
+  {
+    "sha": "a49406fe88b514d4e5a145fc69994286946ccecd",
+    "cmd": "python -m pytest -q",
+    "exit": 0,
+    "tail": "....                                                                     [100%]\n4 passed in 0.01s\n",
+    "base": false
+  },
+  {
+    "sha": "6f7b6ff37fff6639d4b56dae29caa8c786f5dacc",
+    "cmd": "python -c \"from slugkit import slugify; r = slugify('Hello  World'); assert r == 'hello-world', r\"",
+    "exit": 1,
+    "tail": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from slugkit import slugify; r = slugify('Hello  World'); assert r == 'hello-world', r\n                                                                     ^^^^^^^^^^^^^^^^^^\nAssertionError: hello--world\n",
+    "base": true,
+    "base_test_patch": true
+  },
+  {
+    "sha": "6f7b6ff37fff6639d4b56dae29caa8c786f5dacc",
+    "cmd": "python -c \"from slugkit import slugify; r = slugify('Hello    big   World'); assert r == 'hello-big-world', r\"",
+    "exit": 1,
+    "tail": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from slugkit import slugify; r = slugify('Hello    big   World'); assert r == 'hello-big-world', r\n                                                                             ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: hello----big---world\n",
+    "base": true,
+    "base_test_patch": true
+  }
+]```
