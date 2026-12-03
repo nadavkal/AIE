@@ -79,3 +79,4 @@ def test_forwards_with_real_key_and_logs_usage(env):
     assert len(lines) == 1 and "REALKEY" not in text
     rec = json.loads(lines[0])
     assert rec["model"] == MODEL and rec["usage"] == {"input_tokens": 10, "output_tokens": 7} and rec["ts"]
+    assert rec["status"] == 200  # the pipeline counts 2xx replies to tell an outage from a coder failure
