@@ -74,15 +74,29 @@ def next_step(d: Path, state: dict) -> str | None:
 
 
 def validate_plan(plan: dict) -> list[str]:
+    """Wrong shapes are problems (an invalid plan counts as a failed review), never crashes later."""
     bad = []
     checks = plan.get("checks") or []
-    if not checks:
+    unknowns = plan.get("unknowns") or []
+    if not isinstance(checks, list) or not checks:
         bad.append("no checks")
+        checks = []
+    for i, c in enumerate(checks):
+        if not isinstance(c, dict) or not isinstance(c.get("cmd"), str) or not c["cmd"].strip():
+            bad.append(f"check {i} needs a non-empty string cmd")
+    goal = plan.get("goal")
+    if not isinstance(goal, str) or not goal.strip():
+        bad.append("goal must be a non-empty string")
     if plan.get("kind") not in ("bug", "feature"):
         bad.append("kind must be bug or feature")
-    elif plan["kind"] == "bug" and not any(c.get("fails_on_base") is True for c in checks):
+    elif plan["kind"] == "bug" and not any(isinstance(c, dict) and c.get("fails_on_base") is True for c in checks):
         bad.append("bug needs a check with fails_on_base true")
-    for i, u in enumerate(plan.get("unknowns") or []):
-        if not u.get("decision") or not u.get("evidence"):
-            bad.append(f"unknown {i} missing decision or evidence")
+    if not isinstance(unknowns, list):
+        bad.append("unknowns must be a list")
+        unknowns = []
+    for i, u in enumerate(unknowns):
+        if not isinstance(u, dict):
+            bad.append(f"unknown {i} is not an object")
+        elif u.get("decision") not in ("ask", "proceed") or not u.get("evidence"):
+            bad.append(f"unknown {i} missing decision (ask|proceed) or evidence")
     return bad

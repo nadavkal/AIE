@@ -12,18 +12,29 @@ _AUTH = ("expired", "authentication_error", "usage limit", "rate limit", "re-aut
 
 class AuthPaused(Exception):
     """claude login/auth/usage-limit problem: pause the ticket, never count as a failure."""
+    result = None  # the parsed claude JSON, when there was one: its cost still counts
 
 
 class RoleError(Exception):
-    pass
+    result = None
 
 
-def _classify(result, stderr):
-    text = f"{(result or {}).get('result', '')}\n{stderr or ''}".lower()
+def _raise(exc, result):
+    exc.result = result
+    raise exc
+
+
+def _classify(result, stderr, returncode=None):
+    """Auth keywords are looked for only in a failed call: a successful reply about rate limits is not a pause.
+    returncode None (unknown) counts stderr in."""
+    failed = result is None or bool(result.get("is_error"))
+    if not failed:
+        return
+    text = f"{(result or {}).get('result', '')}\n{stderr if returncode != 0 else ''}".lower()
     if any(k in text for k in _AUTH):
-        raise AuthPaused(text.strip()[:300])
-    if result and result.get("is_error"):
-        raise RoleError(str(result.get("result", "claude reported an error")))
+        _raise(AuthPaused(text.strip()[:300]), result)
+    if result is not None:
+        _raise(RoleError(str(result.get("result", "claude reported an error"))), result)
 
 
 def _killpg(pid):
@@ -50,7 +61,7 @@ def run_claude(role, prompt, cwd, model, extra_args=(), env=None, timeout_s=1200
         result = json.loads(stdout)
     except ValueError:
         result = None
-    _classify(result, stderr)
+    _classify(result, stderr, p.returncode)
     if result is None:
         raise RoleError(f"{role}: no JSON on stdout (exit {p.returncode}): {stderr[:300]}")
     return result
