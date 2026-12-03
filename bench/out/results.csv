@@ -15,3 +15,11 @@ sympy__sympy-15976,tune,True,blocked,0,0.005159,0.25736,335,,20261203-200330-2ae
 django__django-12276,tune,True,blocked,0,0.003289,0.198453,263,,20261203-200928-e759,,0,,01fac64
 django__django-14915,tune,True,blocked,0,0.011576,0.124988,418,,20261203-201351-ab30,,0,,01fac64
 sympy__sympy-13878,tune,True,blocked,0,0.022786,0.814239,3487,,20261203-193336-fa51,,0,,01fac64
+django__django-13794,tune,True,merge_ready,0,0.00091,0.157502,181,,20261203-204211-376a,,0,,799dfe6
+sympy__sympy-20801,tune,True,merge_ready,0,0.00061,0.378372,267,,20261203-204202-4840,,0,,799dfe6
+sympy__sympy-19637,tune,True,blocked,0,0.002552,0.20673,195,,20261203-204426-e127,,0,,799dfe6
+sympy__sympy-15976,tune,True,merge_ready,0,0.002034,0.226194,146,,20261203-204551-72e8,,0,,799dfe6
+django__django-12276,tune,True,merge_ready,0,0.000746,0.198149,152,,20261203-204800-c7e5,,0,,799dfe6
+django__django-14915,tune,True,merge_ready,0,0.000929,0.082701,147,,20261203-204900-2054,,0,,799dfe6
+pytest-dev__pytest-7236,tune,True,blocked,0,0.006036,0.159013,304,,20261203-205055-8ec6,,0,,799dfe6
+sympy__sympy-13878,tune,True,paused:budget,0,0.01516,1.026939,1301,,20261203-205037-e795,,0,,799dfe6
