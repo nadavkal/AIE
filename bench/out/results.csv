@@ -1,0 +1,17 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+django__django-16899,tune,True,merge_ready,0,0.001057,0.134073,171,,20261203-190144-a88d,,0,,ff500ae
+pydata__xarray-6938,tune,True,merge_ready,0,0.001422,0.202673,266,,20261203-190155-1043,,0,,ff500ae
+scikit-learn__scikit-learn-10844,tune,True,merge_ready,0,0.001148,0.158623,155,,20261203-193136-7d4a,,0,,01fac64
+sympy__sympy-20801,tune,True,blocked,0,0.002453,0.399158,324,,20261203-193130-e66a,,0,,01fac64
+scikit-learn__scikit-learn-14983,tune,True,merge_ready,0,0.001301,0.149962,155,,20261203-193659-33b4,,0,,01fac64
+sphinx-doc__sphinx-9281,tune,True,merge_ready,0,0.000856,0.165237,152,,20261203-193914-6efa,,0,,01fac64
+pydata__xarray-6721,tune,True,merge_ready,0,0.001619,0.186631,243,,20261203-194211-2e2f,,0,,01fac64
+matplotlib__matplotlib-23412,tune,True,merge_ready,0,0.001285,0.248644,283,,20261203-194648-7034,,0,,01fac64
+django__django-13794,tune,True,blocked,0,0.002586,0.230518,245,,20261203-195040-9bd3,,0,,01fac64
+scikit-learn__scikit-learn-9288,tune,True,merge_ready,0,0.001413,0.199261,229,,20261203-195447-b4de,,0,,01fac64
+sympy__sympy-19637,tune,True,blocked,0,0.002714,0.125861,168,,20261203-195814-6abd,,0,,01fac64
+django__django-16255,tune,True,merge_ready,0,0.001248,0.186929,148,,20261203-200124-eb2d,,0,,01fac64
+sympy__sympy-15976,tune,True,blocked,0,0.005159,0.25736,335,,20261203-200330-2aea,,0,,01fac64
+django__django-12276,tune,True,blocked,0,0.003289,0.198453,263,,20261203-200928-e759,,0,,01fac64
+django__django-14915,tune,True,blocked,0,0.011576,0.124988,418,,20261203-201351-ab30,,0,,01fac64
+sympy__sympy-13878,tune,True,blocked,0,0.022786,0.814239,3487,,20261203-193336-fa51,,0,,01fac64

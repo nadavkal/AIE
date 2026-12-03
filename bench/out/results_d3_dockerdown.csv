@@ -1,0 +1,14 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+sympy__sympy-20801,tune,False,blocked,0,0.0,0.131837,59,harness,20261203-192726-4cda,,,,01fac64
+sympy__sympy-13878,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+scikit-learn__scikit-learn-14983,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+sphinx-doc__sphinx-9281,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+pydata__xarray-6721,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+matplotlib__matplotlib-23412,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+django__django-13794,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+scikit-learn__scikit-learn-9288,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+sympy__sympy-19637,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+django__django-16255,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+sympy__sympy-15976,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+django__django-12276,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
+django__django-14915,tune,,"error: CalledProcessError: Command '['docker', 'images', '--format', '{{.Repository}}:{{.Tag}}']' returned non-zero exit status 1.",,,,0,harness,,,,,01fac64
