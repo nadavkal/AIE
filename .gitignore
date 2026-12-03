@@ -4,3 +4,5 @@ bench/logs/
 bench/out/pull.out
 *.egg-info/
 .superpowers/
+bench/out/preds-*.jsonl
+bench/out/gold.out
