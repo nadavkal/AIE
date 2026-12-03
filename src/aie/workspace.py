@@ -102,6 +102,7 @@ def verify_checkout(repo: Path, base_sha: str, patch: str, branch: str, dest: Pa
     sha = _git("-C", str(dest), "rev-parse", "HEAD")
     force = "+" if branch.startswith("aie/") else ""
     _git("-C", str(repo), "fetch", "--quiet", str(dest), f"{force}HEAD:refs/heads/{branch}")
+    _git("-C", str(dest), "clean", "-fdxq")  # ignored files the patch carried: the checked tree must equal the commit
     return sha
 
 

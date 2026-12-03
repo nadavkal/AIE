@@ -85,11 +85,17 @@ def _verdict(text: str) -> dict:
     v = roles.json_block(text)
     if not isinstance(v, dict) or v.get("verdict") not in ("pass", "fail"):
         return {"verdict": "fail", "gaps": ["reviewer gave no valid verdict JSON"]}
-    return {"verdict": v["verdict"], "gaps": [str(g) for g in v.get("gaps") or []]}
+    gaps = v.get("gaps") or []
+    return {"verdict": v["verdict"], "gaps": [gaps] if isinstance(gaps, str) else [str(g) for g in gaps]}
 
 
 def _claude_role(d, state, cfg, role, step, prompt) -> dict:
-    result = roles.run_claude(role, prompt, _snapshot(state), cfg["roles"][role]["model"], READ_ONLY)
+    try:
+        result = roles.run_claude(role, prompt, _snapshot(state), cfg["roles"][role]["model"], READ_ONLY)
+    except (roles.RoleError, roles.AuthPaused) as e:
+        if e.result:  # a failed call still cost money
+            _save_claude(d, step, e.result)
+        raise
     _save_claude(d, step, result)
     return result
 
@@ -173,7 +179,7 @@ def _ask(d, state, plan) -> str:
         return "ok"
     qs = _jsonl(d / "questions.jsonl")
     if not (d / "plan.asked").exists():
-        if state["plan_revisions"] >= 2:  # asked again after answers came back: stop the ask loop
+        if state.get("ask_rounds", 0) >= 1:  # asked again after an answered round: stop the ask loop
             _pause(d, state, "operator")
             return "pause"
         with open(d / "questions.jsonl", "a") as f:
@@ -189,7 +195,7 @@ def _ask(d, state, plan) -> str:
         return "pause"
     for f in PLAN_FILES:  # plan.claude.json is kept: _save_claude carries its spend into the re-plan
         (d / f).unlink(missing_ok=True)
-    _set(d, state, plan_revisions=state["plan_revisions"] + 1)
+    _set(d, state, ask_rounds=state.get("ask_rounds", 0) + 1)  # plan_revisions counts review fails only
     return "replan"
 
 
@@ -225,7 +231,7 @@ def _implement(d, state, cfg, plan) -> str | None:
                                          cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
                                          timeout_s=lim["coder_max_minutes"] * 60)
         except roles.RoleError as e:  # turn/time cap is an attempt limit: still verify whatever it left
-            result = {"is_error": True, "aie_error": str(e)}
+            result = {**(e.result or {}), "is_error": True, "aie_error": str(e)}
     finally:
         srv.shutdown()
         srv.server_close()
@@ -257,6 +263,9 @@ def _verify(d, state, plan):
         except subprocess.CalledProcessError as e:
             evidence = [_failed("(aie) git apply", (e.stderr or str(e))[-2000:])]
         else:
+            # trusted dir, before any check: what the commit really changed (ignored files the patch carried excluded)
+            touched = workspace._git("-C", str(vdir), "diff", "--name-only", state["base_sha"], sha).splitlines()
+            (d / f"attempt-{n}" / "touched.json").write_text(json.dumps(touched))
             evidence = checks.run(vdir, plan["checks"], sha)
             on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
             if on_base:
@@ -271,16 +280,36 @@ def _verify(d, state, plan):
     (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
 
 
-def _touched(patch: str) -> set[str]:
-    return {line[6:].strip() for line in patch.splitlines() if line.startswith(("+++ b/", "--- a/"))}
+COULD_NOT_RUN = (126, 127, None)
+
+
+def _needs_review(evidence, touched, plan) -> bool:
+    """A check couldn't run (on the commit or on base), files outside the plan changed, or the plan flagged risk."""
+    if not touched:  # nothing committed: nothing to review
+        return False
+    return bool(any(e["exit"] in COULD_NOT_RUN for e in evidence)
+                or set(touched) - set(plan.get("files") or []) or plan.get("risk"))
+
+
+def _outcome(evidence, plan) -> str:
+    """checks.outcome, but a base run that couldn't run (126/127) is no proof of the bug: it doesn't count."""
+    return checks.outcome([e for e in evidence if not (e["base"] and e["exit"] in COULD_NOT_RUN)], plan)
+
+
+def _final(evidence, review, plan) -> str:
+    if _outcome(evidence, plan) == "merge_ready" and review.get("verdict") != "fail":
+        return "merge_ready"
+    hard = (review.get("verdict") == "fail"
+            or any(e["exit"] not in (0, *COULD_NOT_RUN) for e in evidence if not e["base"])
+            or any(e["exit"] == 0 for e in evidence if e["base"]))  # passed on base: proves nothing
+    return "needs_verification" if not hard and any(e["exit"] in COULD_NOT_RUN for e in evidence) else "blocked"
 
 
 def _code_review(d, state, cfg, plan):
     evidence = json.loads(_read(d / "evidence.json", "[]"))
-    patch = _read(d / f"attempt-{state['attempt']}" / "patch.diff")
-    trigger = patch.strip() and (any(e["exit"] in (126, 127, None) for e in evidence if not e["base"])
-                                 or _touched(patch) - set(plan.get("files") or []) or plan.get("risk"))
-    if not trigger:
+    adir = d / f"attempt-{state['attempt']}"
+    patch = _read(adir / "patch.diff")
+    if not _needs_review(evidence, json.loads(_read(adir / "touched.json", "[]")), plan):
         v = {"verdict": "skipped"}
     else:
         prompt = roles.render("code_reviewer", plan=_read(d / "plan.md"), diff=patch,
@@ -328,7 +357,7 @@ def _decide(d, state, plan) -> bool:
     """Repair or hand back after verify + code review. Returns True to keep looping."""
     evidence = json.loads(_read(d / "evidence.json"))
     review = json.loads(_read(d / "code_review.json"))
-    failed = checks.outcome(evidence, plan) != "merge_ready" or review.get("verdict") == "fail"
+    failed = _outcome(evidence, plan) != "merge_ready" or review.get("verdict") == "fail"
     if failed and state["attempt"] == 1:
         nxt = d / "attempt-2"
         nxt.mkdir(exist_ok=True)
@@ -337,7 +366,7 @@ def _decide(d, state, plan) -> bool:
         (d / "code_review.json").unlink()
         _set(d, state, attempt=2, step="repair", step_started=False)
         return True
-    _handback(d, state, plan, "blocked" if failed else "merge_ready")
+    _handback(d, state, plan, _final(evidence, review, plan))
     return False
 
 
@@ -352,10 +381,15 @@ def _loop(d: Path):
     while True:
         cost.write(d)  # writes spent_usd into state.json
         state = ticket.load(d)
-        if state["spent_usd"] >= state["budget_usd"]:
-            return _pause(d, state, "budget")
         step = ticket.next_step(d, state)
         plan = json.loads(_read(d / "plan.json", "{}"))
+        if step is None:  # summary.md written but the state save was lost: finish, never stay 'running'
+            ev, rv = d / "evidence.json", d / "code_review.json"
+            out = _final(json.loads(ev.read_text()), json.loads(rv.read_text()), plan) \
+                if ev.exists() and rv.exists() else "blocked"
+            return _set(d, state, status="done", outcome=out, reason=None, step="handback", step_started=False)
+        if step not in ("verify", "handback") and state["spent_usd"] >= state["budget_usd"]:  # free steps run
+            return _pause(d, state, "budget")
         if step in ("ask", "plan_review"):  # ticket._done counts answers; the ask rules live here
             problems = ticket.validate_plan(plan)
             if problems:
@@ -371,7 +405,7 @@ def _loop(d: Path):
         if step in ("implement", "verify", "code_review", "handback") and \
                 json.loads(_read(d / "plan_review.json", "{}")).get("verdict") != "pass":
             return _pause(d, state, "operator")  # a failed review on disk never reaches the coder
-        _set(d, state, step=step or "handback", step_started=True)
+        _set(d, state, step=step, step_started=True)
         if step == "plan":
             _plan(d, state, cfg)
         elif step == "plan_review":
@@ -389,8 +423,6 @@ def _loop(d: Path):
             if not _decide(d, state, plan):
                 return
             continue
-        else:
-            return
         _set(d, ticket.load(d), step_started=False)
 
 
@@ -400,11 +432,22 @@ def run(d: Path) -> None:
     except roles.AuthPaused as e:
         print(f"aie: paused (auth): {e}", file=sys.stderr)
         _pause(d, ticket.load(d), "auth")
-    except Exception:
-        tb = traceback.format_exc()
-        (d / "error.txt").write_text(tb)
+    except roles.RoleError as e:  # retryable with `aie resume`
+        (d / "error.txt").write_text(traceback.format_exc())
+        print(f"aie: paused (operator): {e}", file=sys.stderr)
+        _pause(d, ticket.load(d), "operator")
+    except Exception as e:
+        (d / "error.txt").write_text(traceback.format_exc())
         print(f"aie: ticket {d.name} blocked by an error, see {d / 'error.txt'}", file=sys.stderr)
+        try:
+            c = cost.write(d)
+            spent = f"${c['total_usd']:.4f} (DeepSeek ${c['deepseek_usd']:.4f}, Claude ${c['claude_usd']:.4f})"
+        except Exception:
+            spent = "unknown (cost.write failed)"
         state = ticket.load(d)
+        (d / "summary.md").write_text(f"# Ticket {state['id']}: blocked\n\nStopped by an error in step "
+                                      f"`{state['step']}`: {type(e).__name__}: {str(e)[:300]}\n"
+                                      f"Traceback in `error.txt`.\n\nSpent: {spent}\n")
         _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
 
 

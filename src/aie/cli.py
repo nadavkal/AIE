@@ -48,7 +48,14 @@ def _alive(pid) -> bool:
         return False
 
 
+def _refuse_if_running(d: Path) -> None:
+    s = ticket.load(d)
+    if s.get("pid") != os.getpid() and _alive(s.get("pid")):  # `aie run` itself is the pid of a fresh ticket
+        raise Exit("already running", 2)
+
+
 def _start(d: Path) -> None:
+    _refuse_if_running(d)
     with open(d / "runner.log", "a") as log:
         p = subprocess.Popen([sys.executable, "-m", "aie.pipeline", str(d)], start_new_session=True,
                              stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -101,6 +108,7 @@ def cmd_status(a) -> None:
 
 def cmd_answer(a) -> None:
     d = _find(a.id)
+    _refuse_if_running(d)
     pending = _pending(d)
     if not pending:
         raise Exit("no pending question")
@@ -118,8 +126,7 @@ def cmd_revise(a) -> None:
     s = ticket.load(d)
     if not (d / "plan_review.json").exists():
         raise Exit("ticket has no reviewed plan yet; nothing to revise")
-    if s["status"] == "running" and _alive(s["pid"]):
-        raise Exit("ticket is running; stop it first")
+    _refuse_if_running(d)
     _append(d / "revisions.jsonl", {"text": a.text, "ts": _now()})
     n = s["attempt"] + 1
     (d / f"attempt-{n}").mkdir(exist_ok=True)
@@ -151,9 +158,6 @@ def cmd_resume(a) -> None:
     s = ticket.load(d)
     if s["status"] == "done":
         raise Exit("ticket is done")
-    if s["status"] == "running" and _alive(s["pid"]):
-        print("already running")
-        return
     _start(d)
     print("ok")
 
