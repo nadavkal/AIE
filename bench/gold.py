@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from bench.grade import gold
-from bench.images import image_name, local_images, prefetch
+from bench.images import local_images, prefetch
 
 OUT = Path(__file__).parent / "out"
 CSV = OUT / "gold.csv"
@@ -29,13 +29,10 @@ def main(target_tune: int = 20):
             w.writerow(["instance_id", "gold_resolved", "reason"])
         todo = [i for i in ids if i not in seen]
         while len(tune) < target_tune and todo:
-            keep = {image_name(i) for i in tune}
-            for img in local_images() - keep:  # free disk: only eligible tuning images stay
+            # free disk: graded images go too (re-pulls are fast); rmi fails, harmlessly, on images a container still uses
+            for img in local_images():
                 subprocess.run(["docker", "rmi", img], capture_output=True)
-            room = MAX_IMAGES - len(tune)
-            if room <= 0:
-                break
-            batch, todo = todo[:room], todo[room:]
+            batch, todo = todo[:MAX_IMAGES], todo[MAX_IMAGES:]
             prefetch(batch, max_on_disk=MAX_IMAGES)
             res = gold(batch, f"gold-{batch[0]}")
             for i in batch:
