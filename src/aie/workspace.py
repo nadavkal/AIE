@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import tempfile
 import urllib.parse
 from pathlib import Path
 
@@ -33,6 +34,16 @@ def snapshot(repo: Path, sha: str, dest: Path) -> Path:
     return dest
 
 
+def check_repo_location(repo: Path) -> None:
+    """The sandbox always lets Bash write the temp dirs, so a repo there is writable by the coder."""
+    temps = ["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", tempfile.gettempdir()]
+    if os.environ.get("TMPDIR"):
+        temps.append(os.environ["TMPDIR"])
+    real = Path(os.path.realpath(repo))
+    if any(real.is_relative_to(os.path.realpath(t)) for t in temps):
+        raise ValueError("repo under a temp dir is writable by the sandboxed coder; move it outside temp")
+
+
 def _clone(repo: Path, sha: str, dest: Path) -> Path:
     # --no-hardlinks: hardlinked objects share inodes with the real repo; a chmod+write in dest would corrupt it
     _git("clone", "--quiet", "--local", "--no-hardlinks", "--no-checkout", str(repo), str(dest))
@@ -42,6 +53,7 @@ def _clone(repo: Path, sha: str, dest: Path) -> Path:
 
 def coder_dir(repo: Path, sha: str, dest: Path) -> Path:
     """Private clone for the coder. Trusted only until the coder runs; the host never runs git in it after."""
+    check_repo_location(repo)
     return _clone(repo, sha, dest)
 
 
@@ -70,6 +82,7 @@ def extract_patch(snapshot: Path, coder_dir: Path) -> str:
 def verify_checkout(repo: Path, base_sha: str, patch: str, branch: str, dest: Path, message: str) -> str:
     """Fresh trusted clone + patch + commit, then the branch is fetched into the real repo. Returns the commit SHA.
     Runs before any untrusted check command touches dest."""
+    check_repo_location(repo)
     _clone(repo, base_sha, dest)
     _git("-C", str(dest), "apply", "--whitespace=nowarn", "-", input=patch)  # CalledProcessError if it doesn't apply
     _git("-C", str(dest), "add", "-A")
