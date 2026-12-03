@@ -50,7 +50,7 @@ def _alive(pid) -> bool:
 
 def _refuse_if_running(d: Path) -> None:
     s = ticket.load(d)
-    if s.get("pid") != os.getpid() and _alive(s.get("pid")):  # `aie run` itself is the pid of a fresh ticket
+    if s.get("status") == "running" and s.get("pid") != os.getpid() and _alive(s.get("pid")):  # `aie run` itself is the pid of a fresh ticket
         raise Exit("already running", 2)
 
 
