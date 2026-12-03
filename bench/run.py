@@ -45,9 +45,11 @@ def _ensure_image(iid):
         have = local_images()
         if image_name(iid) in have:
             return
-        # cap before pulling: evict swebench images no worker is using (re-pulls are fast)
+        # cap before pulling: evict swebench images no worker is using (re-pulls are fast); the other worker's
+        # pull in progress counts toward the cap
+        pulling = sum(1 for i in ACTIVE if i != iid and image_name(i) not in have)
         for img in sorted(have - {image_name(i) for i in ACTIVE}):
-            if len(have) < MAX_IMAGES:
+            if len(have) + pulling < MAX_IMAGES:
                 break
             if subprocess.run(["docker", "rmi", img], capture_output=True).returncode == 0:
                 have.discard(img)
@@ -55,8 +57,11 @@ def _ensure_image(iid):
 
 
 def _free_image(iid):
-    if len(local_images()) > MAX_IMAGES:
-        subprocess.run(["docker", "rmi", image_name(iid)], capture_output=True)
+    try:  # best effort: a docker hiccup here must not discard the paid grade
+        if len(local_images()) > MAX_IMAGES:
+            subprocess.run(["docker", "rmi", image_name(iid)], capture_output=True)
+    except Exception as e:
+        print(f"bench: could not free {iid}: {e}", file=sys.stderr)
 
 
 def _dirty_testbed(iid) -> str:
@@ -103,10 +108,11 @@ def _pipeline(d) -> bool:
 
 
 def net_flags(transcript: Path):
-    """Hits of NET in the coder's Bash commands (not in the prompt or files it read). Empty: no transcript."""
+    """Hits of NET in the coder's Bash commands (not in the prompt or files it read), plus one per call of a tool
+    outside TOOLS (WebFetch, WebSearch..). Empty: no transcript, or no tool call parsed (format unknown)."""
     if not transcript.exists():
         return ""
-    hits = 0
+    hits, calls = 0, 0
     for f in transcript.rglob("*.jsonl"):
         for line in f.read_text(errors="replace").splitlines():
             try:
@@ -114,10 +120,15 @@ def net_flags(transcript: Path):
             except (ValueError, AttributeError):
                 continue
             for c in content if isinstance(content, list) else []:
-                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Bash":
+                if not (isinstance(c, dict) and c.get("type") == "tool_use"):
+                    continue
+                calls += 1
+                if c.get("name") == "Bash":
                     cmd = str((c.get("input") or {}).get("command", ""))
                     hits += sum(cmd.count(n) for n in NET)
-    return hits
+                elif c.get("name") not in workspace.TOOLS.split():
+                    hits += 1
+    return hits if calls else ""
 
 
 def category(resolved, st, err: str, stuck: str):
@@ -257,6 +268,11 @@ def _check():
                 {"type": "tool_use", "name": "Read", "input": {"file_path": "/testbed/github.com"}}]}}]
     (tr / "s.jsonl").write_text("\n".join(map(json.dumps, msgs)) + "\nnot json\n")
     assert net_flags(t / "tr") == 2 and net_flags(t / "none") == ""
+    msgs[1]["message"]["content"].append({"type": "tool_use", "name": "WebFetch", "input": {"url": "x"}})
+    (tr / "s.jsonl").write_text("\n".join(map(json.dumps, msgs)))
+    assert net_flags(t / "tr") == 3
+    (tr / "s.jsonl").write_text(json.dumps(msgs[0]))
+    assert net_flags(t / "tr") == ""  # no tool call parsed: unknown, not clean
     RESULTS = t / "results.csv"
     RESULTS.write_text("instance_id,set,resolved\nold,tune,True\n")
     _migrate(RESULTS)
