@@ -195,7 +195,7 @@ def test_forwards_with_real_key_and_logs_usage():          # 200; upstream saw "
 - Create: `src/aie/checks.py`, `tests/test_checks.py`
 
 **Interfaces:**
-- Produces: `checks.run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: int = 600) -> list[dict]` (`[{sha, cmd, exit, tail, base}]`, `tail` = last 2000 chars). It runs each `cmd` via `sandbox-exec -p <profile> /bin/bash -lc cmd`, where the profile denies network and allows file writes only under `wt` and `/tmp`. It checks out `sha` first, in a fresh worktree made by `workspace.worktree`.
+- Produces: `checks.run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: int = 600) -> list[dict]` (`[{sha, cmd, exit, tail, base}]`, `tail` = last 2000 chars). It runs each `cmd` via `sandbox-exec -p <profile> /bin/bash -lc cmd`, where the profile denies network and allows file writes only under `wt` and `/tmp`. `wt` is the verify dir made by `workspace.verify_checkout` (already at `sha`, a trusted clone); for `base=True` checks, use a second fresh `git clone --local` at base_sha. Never run git inside a coder-touched dir.
 - Also: `checks.outcome(evidence: list[dict], plan: dict) -> str`. Returns `"merge_ready"` when all non-base checks exit 0 and every `fails_on_base` check had a non-zero exit with `base=True`; otherwise `"needs_verification"`.
 
 - [ ] **Step 1: Write failing tests**
@@ -222,9 +222,9 @@ Step behavior. The design's §4 rules, pinned to the code:
 - **plan:** snapshot → `run_claude("planner", …, model=planner)` → write `plan.md`, `plan.json`. If `validate_plan` finds problems, that counts as a review fail.
 - **ask:** append `ask` unknowns to `questions.jsonl`, set `status=paused, reason=answer`, then exit. `aie answer` appends to `answers.jsonl` and restarts the runner. Once all questions are answered, re-plan with the answers included: delete `plan.json`/`plan_review.json` and increase `plan_revisions`.
 - **plan_review:** on a fail, if `plan_revisions < 1`, increase it, delete `plan.json`, and re-plan with the gaps. Otherwise `paused(operator)`.
-- **implement:** start the proxy (key from Keychain, dummy = `secrets.token_hex(16)`, `usage.jsonl` in the ticket folder) → create the worktree on the first attempt → `run_coder` → write `attempt-N/patch.diff` (`git diff base_sha`) and `coder.json` → stop the proxy.
-- **verify:** `checks.run` on the HEAD SHA, plus `base=True` for `fails_on_base` checks.
-- **code_review:** runs only if any check exit is 126/127 (couldn't run), the diff touches files outside `plan.files`, or `plan.risk` is set. Otherwise write `{"verdict":"skipped"}`.
+- **implement:** start the proxy (key from Keychain, dummy = `secrets.token_hex(16)`, `usage.jsonl` in the ticket folder) → `workspace.coder_dir` on the first attempt (repair attempts reuse it) → `run_coder` → `workspace.extract_patch(snapshot, coder_dir)` → write `attempt-N/patch.diff` and `coder.json` → stop the proxy.
+- **verify:** `sha = workspace.verify_checkout(repo, base_sha, patch, branch, ~/.aie/work/<id>/verify-<attempt>, message)` (this also creates `aie/<id>` in the real repo) → `checks.run` there on that SHA, plus `base=True` for `fails_on_base` checks. An empty patch or a failed `git apply` counts as a failed verify.
+- **code_review:** runs only if any check exit is 126/127 (couldn't run), the patch touches files outside `plan.files`, or `plan.risk` is set. Otherwise write `{"verdict":"skipped"}`.
 - **repair:** if verify or review fails and `attempt == 1`, increase `attempt` and delete `evidence.json`/`code_review.json`. Otherwise `done(blocked)`.
 - **handback:** `cost.write`, then `summary.md` (change, checks and results, open judgment calls, elapsed time, $), then `done(outcome)`.
 - **Before every step:** if `spent_usd ≥ budget_usd`, set `paused(budget)`. `AuthPaused` sets `paused(auth)`.
