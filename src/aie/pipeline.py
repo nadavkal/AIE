@@ -249,10 +249,18 @@ def _implement(d, state, cfg, plan) -> str | None:
         prompt = roles.render("coder", goal=plan.get("goal", ""), plan=_read(d / "plan.md"), answers=_answers(d),
                               checks="\n".join(f"- `{c['cmd']}`: {c.get('proves', '')}" for c in plan["checks"]),
                               feedback=_read(adir / "feedback.md"))
+        coder_args = dict(model=cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
+                          timeout_s=lim["coder_max_minutes"] * 60)
         try:
-            result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
-                                         cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
-                                         timeout_s=lim["coder_max_minutes"] * 60)
+            if state.get("mode") == "bench":  # Docker Desktop forwards host.docker.internal to the 127.0.0.1 bind (probed)
+                b = state["bench"]
+                result = workspace.run_coder_container(
+                    cdir, image=b["image"], claude_bin=Path(b["claude_bin"]), prompt=prompt, dummy=dummy,
+                    proxy_url=f"http://host.docker.internal:{srv.server_address[1]}",
+                    name=f"aie-{state['id']}-{state['attempt']}", **coder_args)
+            else:
+                result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
+                                             **coder_args)
         except (roles.RoleError, roles.AuthPaused) as e:  # turn/time cap is an attempt limit: verify what it left
             err, result = e, {**(e.result or {}), "is_error": True, "aie_error": str(e)}
     finally:
@@ -298,7 +306,11 @@ def _verify(d, state, plan):
             commit_diff = d / f"attempt-{n}" / "commit.diff"
             subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(vdir), "diff", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={commit_diff.resolve()}",
                             state["base_sha"], sha], check=True, capture_output=True)
-            evidence = checks.run(vdir, plan["checks"], sha)
+            run = checks.run
+            if state.get("mode") == "bench":
+                def run(wt, cs, sha, base=False):
+                    return checks.run_container(wt, cs, sha, state["bench"]["image"], base=base)
+            evidence = run(vdir, plan["checks"], sha)
             on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
             if on_base:
                 # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
@@ -307,7 +319,7 @@ def _verify(d, state, plan):
                 bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
                 if test_patch:
                     workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
-                for e in checks.run(bdir, on_base, state["base_sha"], base=True):
+                for e in run(bdir, on_base, state["base_sha"], base=True):
                     evidence.append({**e, "base_test_patch": bool(test_patch)})
     (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
 

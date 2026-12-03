@@ -1,6 +1,7 @@
 """Sandboxed check runner and merge outcome (SPECS section 4). Check commands are LLM-written: untrusted."""
 import contextlib
 import os
+import secrets
 import signal
 import subprocess
 import tempfile
@@ -60,6 +61,36 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
                 p.wait()
             code = None  # timed out: neither a pass nor a fail on base
         _kill_group(p.pid)  # background jobs (nohup ... &) must not outlive the check
+        CHILD = None
+        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
+                         "tail": out.decode(errors="replace")[-2000:], "base": base})
+    return evidence
+
+
+def run_container(wt: Path, checks: list[dict], sha: str, image: str, base: bool = False,
+                  timeout_s: int = 600) -> list[dict]:
+    """checks.run for benchmark tasks: each check in the task's own container, no network. Same rules on wt."""
+    wt = Path(os.path.realpath(wt))
+    head = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
+                          check=True, capture_output=True, text=True).stdout.strip()
+    if head != sha:
+        raise ValueError(f"{wt} is at {head}, not {sha}")
+    global CHILD
+    evidence = []
+    for c in checks:
+        name = f"aie-check-{secrets.token_hex(6)}"
+        p = subprocess.Popen(["docker", "run", "--rm", "--name", name, "--network", "none", "--platform",
+                              "linux/amd64", "-v", f"{wt}:/testbed", "-w", "/testbed", image, "bash", "-c",
+                              f"source /opt/miniconda3/bin/activate testbed && {c['cmd']}"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        CHILD = p.pid
+        try:
+            out, code = p.communicate(timeout=timeout_s)[0], p.returncode
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "kill", name], capture_output=True)
+            out, code = p.communicate()[0], None  # timed out: neither a pass nor a fail on base
+        _kill_group(p.pid)
         CHILD = None
         evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
                          "tail": out.decode(errors="replace")[-2000:], "base": base})

@@ -9,6 +9,7 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
+from aie import roles
 from aie.roles import RoleError, run_claude
 
 TOOLS = "Bash Edit Read Write Glob Grep"
@@ -136,3 +137,41 @@ def run_coder(wt: Path, prompt: str, proxy_url: str, dummy: str, model: str, max
            **{f"ANTHROPIC_{k}": model for k in ("MODEL", "SMALL_FAST_MODEL", "DEFAULT_HAIKU_MODEL",
                                                  "DEFAULT_SONNET_MODEL", "DEFAULT_OPUS_MODEL")}}
     return run_claude("coder", prompt, wt, model, args, env, timeout_s, inherit_env=False)
+
+
+DOCKER_ENV = ("PATH", "HOME", "USER", "TMPDIR", "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT")  # for the CLI only
+
+
+def run_coder_container(coder_dir: Path, image: str, claude_bin: Path, prompt: str, proxy_url: str, dummy: str,
+                        model: str, max_turns: int, timeout_s: int, name: str | None = None) -> dict:
+    """Benchmark coder (DESIGN section 5): the task's x86 container, the Linux claude binary mounted read-only.
+    Only the -e names below enter the container; their values come from `env`, which never holds the 9Router key."""
+    name = name or f"aie-{coder_dir.parent.name}-{os.getpid()}"
+    passed = {"ANTHROPIC_BASE_URL": proxy_url, "ANTHROPIC_AUTH_TOKEN": dummy,
+              **{f"ANTHROPIC_{k}": model for k in ("MODEL", "SMALL_FAST_MODEL", "DEFAULT_HAIKU_MODEL")}}
+    cmd = ["docker", "run", "--rm", "-i", "--name", name, "--platform", "linux/amd64",
+           "-v", f"{coder_dir.resolve()}:/testbed", "-v", f"{Path(claude_bin).resolve()}:/usr/local/bin/claude:ro",
+           "-w", "/testbed", *(x for k in passed for x in ("-e", k)), "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1",
+           image, "claude", "-p", "--model", model, "--max-turns", str(max_turns), "--output-format", "json",
+           "--permission-mode", "bypassPermissions", "--strict-mcp-config"]
+    env = {**{k: os.environ[k] for k in DOCKER_ENV if k in os.environ}, **passed}
+    p = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, start_new_session=True)
+    roles.CHILD = p.pid
+    try:
+        stdout, stderr = p.communicate(prompt, timeout=timeout_s)
+    except subprocess.TimeoutExpired as e:
+        subprocess.run(["docker", "kill", name], capture_output=True)  # killing the CLI alone leaves the container
+        p.communicate()
+        raise RoleError(f"coder: timed out after {timeout_s}s") from e
+    finally:
+        roles._killpg(p.pid)
+        roles.CHILD = None
+    try:
+        result = json.loads(stdout)
+    except ValueError:
+        result = None
+    roles._classify(result, stderr, p.returncode)
+    if result is None:
+        raise RoleError(f"coder: no JSON on stdout (exit {p.returncode}): {stderr[:300]}")
+    return result
