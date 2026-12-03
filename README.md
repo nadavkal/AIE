@@ -43,7 +43,7 @@ Store your 9Router client key in the macOS Keychain. The command prompts for the
 security add-generic-password -s 9router-local-client-key -a "$USER" -w
 ```
 
-Config is optional. Defaults live in `~/.aie/aie.toml` (see `docs/SPECS.md` section 1).
+Config is optional. AIE has built-in defaults; to change them, create `~/.aie/aie.toml` (format in `docs/SPECS.md` section 1).
 
 Try it on the example repo. Copy it somewhere outside any temp directory and make it a git repo:
 
@@ -78,8 +78,8 @@ Needs the `bench` extra, Docker, and the same Claude and 9Router setup.
 
 ```sh
 pip install '.[bench]'
-python -m bench.scored    # runs AIE on the 50 tasks
-python -m bench.score     # grades with swebench and writes the results
+python -m bench.scored    # picks the 50 tasks, runs AIE and grades it with swebench
+python -m bench.score     # computes the headline and writes docs/RESULTS.md
 python -m bench.check     # the results check
 ```
 
