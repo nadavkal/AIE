@@ -84,7 +84,7 @@ HIST_NOTE = ("The hits are benign (checked by hand against the transcripts): "
              "django-13112 `git show HEAD` is the coder's own commit and its `git log -S` returned only commits older than the base; "
              "sphinx-10466 and sympy-13974 only ran `git show HEAD` / `HEAD~1:<file>` (own commit and base); "
              "django-16667 matched only because a garbled `git log --oneline -1` after its own commit. "
-             "Each image's history ends at the base commit, so no future fix exists to look up.")
+             "Checked directly on one image (sphinx-9320): no commit, tag or unreachable object outside the base's history, and one reflog entry, so no future fix exists to look up there.")
 
 
 def near_section(h, near, fin):
