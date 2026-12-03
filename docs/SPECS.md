@@ -90,7 +90,8 @@ An invalid reply counts as a failed plan review.
   - killed after 20 minutes;
   - local repos: working directory is the worktree;
   - benchmark: runs in the container with `-w /testbed`.
-- **Sandbox settings (local):** shell sandbox on, `allowedDomains` set to the proxy host only. Permission rules deny Read/Edit/Write under `~` except the worktree.
+- **Sandbox settings (local):** shell sandbox on, `denyRead ~` with `allowRead` for the coder dir only, `allowedDomains` = proxy host only, `dontAsk` with allow rules for the coder dir, plus `--restricted --strict-mcp-config` and a minimal env allowlist (verified on Claude Code 2.1.335; re-probe after upgrades).
+- **Repo trust rule:** the coder works in a throwaway local clone; the patch is a plain `diff` against the snapshot; the runtime applies it in a fresh trusted clone, commits, and fetches `aie/<id>` into the real repo before any check runs. The host never runs git inside a coder-touched dir.
 - **A `claude` login error** pauses the ticket with reason `auth`. It is never counted as a failure.
 
 ## 5. Proxy
