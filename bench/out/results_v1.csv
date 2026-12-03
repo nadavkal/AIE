@@ -1,0 +1,5 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket
+django__django-14404,tune,True,merge_ready,0,0.001737,0.149909,224,,20261203-174405-30b2
+django__django-15104,tune,True,merge_ready,0,0.000753,0.118426,127,,20261203-175702-da01
+django__django-14539,tune,True,merge_ready,0,0.000917,0.117039,141,,20261203-175926-783a
+pytest-dev__pytest-7236,tune,True,blocked,0,0.003123,0.210567,241,,20261203-175915-6521
