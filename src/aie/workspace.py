@@ -180,7 +180,8 @@ def run_coder_container(name: str, image: str, claude_bin: Path, prompt: str, pr
     passed = {"ANTHROPIC_BASE_URL": proxy_url, "ANTHROPIC_AUTH_TOKEN": dummy,
               **{f"ANTHROPIC_{k}": model for k in ("MODEL", "SMALL_FAST_MODEL", "DEFAULT_HAIKU_MODEL")}}
     cmd = ["docker", "exec", "-i", "-w", "/testbed", *(x for k in passed for x in ("-e", k)),
-           "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1", "-e", f"PATH={TESTBED_PATH}", name,
+           "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1", "-e", f"PATH={TESTBED_PATH}",
+           "-e", "LANG=C.UTF-8", "-e", "LC_ALL=C.UTF-8", "-e", "PYTHONIOENCODING=utf-8", name,
            "claude", "-p", "--model", model, "--max-turns", str(max_turns), "--output-format", "json",
            "--permission-mode", "bypassPermissions", "--strict-mcp-config",
            "--tools", TOOLS.replace(" ", ",")]  # no WebFetch/WebSearch: the upstream fix is one fetch away
