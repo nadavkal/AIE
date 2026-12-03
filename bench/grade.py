@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from swebench.harness.constants import APPLY_PATCH_FAIL, LOG_INSTANCE
+
 HERE = Path(__file__).parent
 MODEL = "aie"
 
@@ -11,16 +13,22 @@ MODEL = "aie"
 def _run(ids, run_id, preds, model):
     cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
            "-d", "princeton-nlp/SWE-bench_Verified", "-s", "test", "-n", "swebench",
-           "-t", "1800", "--max_workers", "2", "-p", str(preds), "-id", run_id, "-i", *ids]
+           "-t", "1800", "--max_workers", "2",
+           # instance: never remove sweb.eval images at the end (default env removes ones pulled during the run,
+           # including the other worker's fresh pull)
+           "--cache_level", "instance", "-p", str(preds), "-id", run_id, "-i", *ids]
     r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
-    out = {}
-    for i in ids:
-        rp = HERE / "logs/run_evaluation" / run_id / model / i / "report.json"
-        try:
-            out[i] = {"resolved": bool(json.loads(rp.read_text())[i]["resolved"]), "error": None}
-        except Exception as e:  # no/invalid report: the harness errored on this instance
-            out[i] = {"resolved": None, "error": f"no report ({type(e).__name__}); rc={r.returncode}; {r.stderr[-300:]}"}
-    return out
+    return {i: _result(HERE / "logs/run_evaluation" / run_id / model / i, i, r.returncode, r.stderr) for i in ids}
+
+
+def _result(log_dir: Path, i: str, rc=None, stderr="") -> dict:
+    try:
+        return {"resolved": bool(json.loads((log_dir / "report.json").read_text())[i]["resolved"]), "error": None}
+    except Exception as e:  # no/invalid report: the harness raised on this instance
+        log = log_dir / LOG_INSTANCE
+        if log.exists() and APPLY_PATCH_FAIL in log.read_text(errors="replace"):  # patch's fault, not the grader's
+            return {"resolved": False, "error": "patch did not apply"}
+        return {"resolved": None, "error": f"no report ({type(e).__name__}); rc={rc}; {stderr[-300:]}"}
 
 
 def grade(preds: dict, run_id: str) -> dict:
@@ -39,6 +47,16 @@ def gold(ids: list, run_id: str) -> dict:
 
 
 if __name__ == "__main__":
+    import tempfile
+    t = Path(tempfile.mkdtemp())
+    assert _result(t, "a")["resolved"] is None
+    (t / LOG_INSTANCE).write_text(f"x\n{APPLY_PATCH_FAIL}:\nerror: patch failed\n")
+    assert _result(t, "a") == {"resolved": False, "error": "patch did not apply"}
+    (t / "report.json").write_text(json.dumps({"a": {"resolved": True}}))
+    assert _result(t, "a") == {"resolved": True, "error": None}
+    print("grade offline checks ok")
+    if sys.argv[1:] == ["--offline"]:
+        sys.exit()
     r = gold(["psf__requests-2317"], "gold-selfcheck")
     print(r)
     assert r["psf__requests-2317"]["resolved"] is False
