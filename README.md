@@ -34,7 +34,7 @@ No API keys. Claude roles use your Claude Code login. DeepSeek goes through 9Rou
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install .
+pip install -e .    # editable: AIE reads prompts/ from this checkout
 ```
 
 Store your 9Router client key in the macOS Keychain. The command prompts for the key:
@@ -77,7 +77,7 @@ More in [docs/DESIGN.md](docs/DESIGN.md).
 Needs the `bench` extra, Docker, and the same Claude and 9Router setup.
 
 ```sh
-pip install '.[bench]'
+pip install -e '.[bench]'
 python -m bench.scored    # picks the 50 tasks, runs AIE and grades it with swebench
 python -m bench.score     # computes the headline and writes docs/RESULTS.md
 python -m bench.check     # the results check
