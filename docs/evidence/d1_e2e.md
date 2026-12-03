@@ -137,7 +137,7 @@ Code review: skipped
 {
   "id": "20261203-163747-e355",
   "mode": "local",
-  "repo": "/Users/nadavkal/aie-e2e/tiny-repo",
+  "repo": "~/aie-e2e/tiny-repo",
   "base_sha": "6f7b6ff37fff6639d4b56dae29caa8c786f5dacc",
   "branch": "aie/20261203-163747-e355",
   "status": "done",
