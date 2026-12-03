@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import traceback
@@ -488,5 +489,23 @@ def run(d: Path) -> None:
         _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
 
 
+def _on_stop(d: Path):
+    """SIGTERM from `aie stop`: kill the running child's process group (it has its own session, so the signal to the
+    runner's group never reaches it), record stopped unless the ticket already finished, exit."""
+    def handler(signum, frame):
+        for pgid in (roles.CHILD, checks.CHILD):
+            if pgid:
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+        state = ticket.load(d)
+        if state["status"] != "done":
+            _set(d, state, status="done", outcome="stopped", reason=None, step_started=False)
+        sys.exit(0)
+    return handler
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, _on_stop(Path(sys.argv[1])))
     run(Path(sys.argv[1]))

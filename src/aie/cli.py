@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,12 +57,9 @@ def _refuse_if_running(d: Path) -> None:
 
 def _start(d: Path) -> None:
     _refuse_if_running(d)
-    with open(d / "runner.log", "a") as log:
-        p = subprocess.Popen([sys.executable, "-m", "aie.pipeline", str(d)], start_new_session=True,
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-    s = ticket.load(d)
-    s["pid"] = p.pid
-    ticket.save(d, s)
+    with open(d / "runner.log", "a") as log:  # the runner writes its own pid into state.json
+        subprocess.Popen([sys.executable, "-m", "aie.pipeline", str(d)], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
 def _pending(d: Path) -> list[dict]:
@@ -158,6 +156,10 @@ def cmd_resume(a) -> None:
     s = ticket.load(d)
     if s["status"] == "done":
         raise Exit("ticket is done")
+    if a.budget is not None:
+        _refuse_if_running(d)
+        s["budget_usd"] = a.budget
+        ticket.save(d, s)
     _start(d)
     print("ok")
 
@@ -165,12 +167,23 @@ def cmd_resume(a) -> None:
 def cmd_stop(a) -> None:
     d = _find(a.id)
     s = ticket.load(d)
-    if _alive(s["pid"]):
+    if s["status"] == "done":
+        raise Exit("already done")
+    if s["status"] == "running" and _alive(s["pid"]):
+        # the runner's SIGTERM handler kills its child, records stopped (unless it just finished) and exits
         try:
             os.killpg(os.getpgid(s["pid"]), signal.SIGTERM)  # runner is its own session leader (_start)
         except OSError:
             pass
-    s.update(status="done", outcome="stopped", reason=None, step_started=False)
+        for _ in range(50):
+            if not _alive(s["pid"]):
+                break
+            time.sleep(0.1)
+        s = ticket.load(d)
+        if s["status"] == "done":
+            print("ok")
+            return
+    s.update(status="done", outcome="stopped", reason=None, step_started=False)  # paused, or a dead runner
     ticket.save(d, s)
     print("ok")
 
@@ -195,7 +208,9 @@ def main(argv=None) -> None:
     p.add_argument("verdict", choices=["pass", "fail"])
     p.add_argument("note")
     p.add_argument("--minutes", type=float)
-    sub.add_parser("resume").add_argument("id")
+    p = sub.add_parser("resume")
+    p.add_argument("id")
+    p.add_argument("--budget", type=float)
     sub.add_parser("stop").add_argument("id")
     a = ap.parse_args(argv)
     try:

@@ -25,6 +25,7 @@ PROFILE = """(version 1)
 (allow file-write* (subpath (param "WT")) (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath (param "TMP"))
        (literal "/dev/null") (regex #"^/dev/fd/"))
 """
+CHILD = None  # pgid of the running check, for the runner's SIGTERM handler
 CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD and GIT_CONFIG_GLOBAL below
 
 
@@ -42,10 +43,12 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
            "GIT_CONFIG_GLOBAL": "/dev/null"}  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
     sandbox = ["sandbox-exec", "-D", f"HOME={home}", "-D", f"WT={wt}", "-D", f"TMP={os.path.realpath(tmp)}",
                "-p", PROFILE, "/bin/bash", "-c"]  # not -l: /etc/profile path_helper puts /usr/bin first
+    global CHILD
     evidence = []
     for c in checks:
         p = subprocess.Popen([*sandbox, c["cmd"]], cwd=wt, env=env, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        CHILD = p.pid
         try:
             out, code = p.communicate(timeout=timeout_s)[0], p.returncode
         except subprocess.TimeoutExpired:
@@ -57,6 +60,7 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
                 p.wait()
             code = None  # timed out: neither a pass nor a fail on base
         _kill_group(p.pid)  # background jobs (nohup ... &) must not outlive the check
+        CHILD = None
         evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
                          "tail": out.decode(errors="replace")[-2000:], "base": base})
     return evidence

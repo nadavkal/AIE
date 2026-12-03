@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 PROMPTS = Path(__file__).parents[2] / "prompts"
+CHILD = None  # pgid of the running claude call, for the runner's SIGTERM handler
 _AUTH = ("expired", "authentication_error", "usage limit", "rate limit", "re-authenticate")
 
 
@@ -46,17 +47,22 @@ def _killpg(pid):
 
 def run_claude(role, prompt, cwd, model, extra_args=(), env=None, timeout_s=1200, inherit_env=True):
     """inherit_env=False: the child sees only `env` (the coder must not inherit the runner's environment)."""
-    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", *extra_args]
+    global CHILD
+    # prompt on stdin, not argv: argv is visible in `ps` and size-limited; claude -p reads stdin with no prompt arg
+    cmd = ["claude", "-p", "--model", model, "--output-format", "json", *extra_args]
     p = subprocess.Popen(cmd, cwd=cwd, env={**(os.environ if inherit_env else {}), **(env or {})},
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         start_new_session=True)
+    CHILD = p.pid
     try:
-        stdout, stderr = p.communicate(timeout=timeout_s)
+        stdout, stderr = p.communicate(prompt, timeout=timeout_s)
     except subprocess.TimeoutExpired as e:
         _killpg(p.pid)
         p.communicate()
         raise RoleError(f"{role}: timed out after {timeout_s}s") from e
     finally:
         _killpg(p.pid)  # leftover children (background shells) die with the session
+        CHILD = None
     try:
         result = json.loads(stdout)
     except ValueError:
