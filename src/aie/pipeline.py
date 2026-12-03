@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import checks, config, cost, proxy, roles, ticket, workspace
 
-READ_ONLY = ["--tools", "Read,Grep,Glob"]
+READ_ONLY = ["--tools", "Read,Grep,Glob", "--strict-mcp-config", "--restricted", "--setting-sources", ""]  # isolate from user plugins/MCP/hooks and repo settings: ~280K→6K tokens per call
 PLAN_FILES = ("plan.json", "plan.md", "plan_review.json", "plan.asked")
 
 
