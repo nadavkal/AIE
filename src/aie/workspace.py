@@ -2,15 +2,17 @@
 (SPECS section 4, DESIGN section 5)."""
 import json
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
 import urllib.parse
 from pathlib import Path
 
-from aie.roles import run_claude
+from aie.roles import RoleError, run_claude
 
 TOOLS = "Bash Edit Read Write Glob Grep"
+JUNK = (".git", ".pytest_cache", "__pycache__", "*.egg-info", ".mypy_cache", ".ruff_cache")  # never in a patch
 HOST_ENV = ("PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "TERM")  # all the coder inherits
 
 
@@ -19,18 +21,10 @@ def _git(*args, **kw):
 
 
 def snapshot(repo: Path, sha: str, dest: Path) -> Path:
-    dest.mkdir(parents=True)
-    git = subprocess.Popen(["git", "-C", str(repo), "archive", sha], stdout=subprocess.PIPE)
-    try:
-        subprocess.run(["tar", "-x", "-C", str(dest)], stdin=git.stdout, check=True)
-    except BaseException:
-        git.kill()
-        raise
-    finally:
-        git.stdout.close()
-        git.wait()
-    if git.returncode:
-        raise subprocess.CalledProcessError(git.returncode, "git archive")
+    """Read-only copy of the repo at sha. A clone like coder_dir (not `git archive`, which applies export-subst and
+    drops export-ignore files), so an unedited coder dir diffs to nothing."""
+    _clone(repo, sha, dest)
+    shutil.rmtree(dest / ".git")
     subprocess.run(["chmod", "-R", "a-w", str(dest)], check=True)
     return dest
 
@@ -72,7 +66,8 @@ def extract_patch(snapshot: Path, coder_dir: Path) -> str:
                 raise ValueError(f"hardlinked file in coder dir: {os.path.join(root, name)}")
     # shortcut: text-only diff; binary changes dropped. --no-dereference: symlinks are never followed
     # (a coder symlink to ~/.ssh/... would otherwise be read into the patch); symlink changes are dropped too.
-    p = subprocess.run(["diff", "-ruN", "--no-dereference", "--exclude=.git", str(snapshot), str(coder_dir)],
+    p = subprocess.run(["diff", "-ruN", "--no-dereference", *(f"--exclude={x}" for x in JUNK), str(snapshot),
+                        str(coder_dir)],
                        capture_output=True, text=True)
     if p.returncode > 1:
         raise RuntimeError(f"diff failed: {p.stderr[:300]}")
@@ -101,7 +96,12 @@ def verify_checkout(repo: Path, base_sha: str, patch: str, branch: str, dest: Pa
          "commit", "--quiet", "--no-verify", "-m", message)
     sha = _git("-C", str(dest), "rev-parse", "HEAD")
     force = "+" if branch.startswith("aie/") else ""
-    _git("-C", str(repo), "fetch", "--quiet", str(dest), f"{force}HEAD:refs/heads/{branch}")
+    try:
+        _git("-C", str(repo), "fetch", "--quiet", str(dest), f"{force}HEAD:refs/heads/{branch}")
+    except subprocess.CalledProcessError as e:
+        if "checked out" in (e.stderr or ""):  # RoleError: paused(operator), resumable once they switch
+            raise RoleError(f"{branch} is checked out in your repo; switch branches") from e
+        raise
     _git("-C", str(dest), "clean", "-fdxq")  # ignored files the patch carried: the checked tree must equal the commit
     return sha
 
