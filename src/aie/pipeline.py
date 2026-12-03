@@ -296,7 +296,7 @@ def _verify(d, state, plan):
             (d / f"attempt-{n}" / "touched.json").write_text(json.dumps(touched))
             # the committed diff (not the raw patch): reviewer, summary and base test hunks never see ignored junk
             commit_diff = d / f"attempt-{n}" / "commit.diff"
-            subprocess.run(["git", "-C", str(vdir), "diff", "--no-renames", f"--output={commit_diff.resolve()}",
+            subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(vdir), "diff", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={commit_diff.resolve()}",
                             state["base_sha"], sha], check=True, capture_output=True)
             evidence = checks.run(vdir, plan["checks"], sha)
             on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
