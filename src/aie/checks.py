@@ -28,6 +28,7 @@ PROFILE = """(version 1)
        (literal "/dev/null") (regex #"^/dev/fd/"))
 """
 CHILD = None  # pgid of the running check, for the runner's SIGTERM handler
+CONTAINER = None  # name of the running bench check container, for the same handler
 CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD and GIT_CONFIG_GLOBAL below
 
 
@@ -71,9 +72,11 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
 def run_container(patch: str, checks: list[dict], image: str, base: bool = False, timeout_s: int = 600) -> list[dict]:
     """checks.run for benchmark tasks: each check in a fresh container of the task image, no network, the patch
     applied inside first (on stdin). Evidence sha = sha256 of the applied patch (there is no host commit)."""
-    sha = hashlib.sha256(patch.encode()).hexdigest()
-    apply = "git apply --whitespace=nowarn - && " if patch.strip() else ""
-    global CHILD
+    data = patch.encode(errors="surrogateescape")  # bytes as git produced them (see workspace.container_patch)
+    sha = hashlib.sha256(data).hexdigest()
+    # a patch that doesn't apply is no evidence either way: 126 = could not run (never "failed on base")
+    apply = "git apply --whitespace=nowarn - || exit 126; " if patch.strip() else ""
+    global CHILD, CONTAINER
     evidence = []
     for c in checks:
         name = f"aie-check-{secrets.token_hex(6)}"
@@ -82,14 +85,19 @@ def run_container(patch: str, checks: list[dict], image: str, base: bool = False
                               f"cd /testbed && {apply}source /opt/miniconda3/bin/activate testbed && {c['cmd']}"],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              start_new_session=True)
-        CHILD = p.pid
+        CHILD, CONTAINER = p.pid, name
         try:
-            out, code = p.communicate(patch.encode(), timeout=timeout_s)[0], p.returncode
+            out, code = p.communicate(data, timeout=timeout_s)[0], p.returncode
         except subprocess.TimeoutExpired:
             subprocess.run(["docker", "kill", name], capture_output=True)
-            out, code = p.communicate()[0], None  # timed out: neither a pass nor a fail on base
+            try:
+                out = p.communicate(timeout=30)[0]
+            except subprocess.TimeoutExpired as e:
+                _kill_group(p.pid)
+                out = (e.output or b"") + p.communicate()[0]
+            code = None  # timed out: neither a pass nor a fail on base
         _kill_group(p.pid)
-        CHILD = None
+        CHILD = CONTAINER = None
         evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
                          "tail": out.decode(errors="replace")[-2000:], "base": base})
     return evidence
