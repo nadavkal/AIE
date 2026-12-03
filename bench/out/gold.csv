@@ -1,0 +1,26 @@
+instance_id,gold_resolved,reason
+django__django-15104,True,
+pydata__xarray-6938,True,
+django__django-16899,True,
+pytest-dev__pytest-7236,True,
+sympy__sympy-20801,True,
+django__django-14539,True,
+scikit-learn__scikit-learn-10844,True,
+sympy__sympy-13878,True,
+django__django-14404,True,
+sympy__sympy-12489,error,"no report (FileNotFoundError); rc=0; 0%|█████████ | 9/10 [02:34<00:16, 16.25s/it, ✓=8, ✖=0, error=1]
+Evaluation:  90%|█████████ | 9/10 [02:39<00:16, 16.25s/it, ✓=9, ✖=0, error=1]
+Evaluation: 100%|██████████| 10/10 [02:39<00:00, 12.58s/it, ✓=9, ✖=0, error=1]
+Evaluation: 100%|██████████| 10/10 [02:39<00:00, 15.93s/it, ✓=9, ✖=0, error=1]
+"
+scikit-learn__scikit-learn-14983,True,
+sphinx-doc__sphinx-9281,True,
+pydata__xarray-6721,True,
+matplotlib__matplotlib-23412,True,
+django__django-13794,True,
+scikit-learn__scikit-learn-9288,True,
+sympy__sympy-19637,True,
+django__django-16255,True,
+sympy__sympy-15976,True,
+django__django-12276,True,
+django__django-14915,True,

@@ -1,0 +1,25 @@
+{
+ "tune": [
+  "django__django-15104",
+  "pydata__xarray-6938",
+  "django__django-16899",
+  "pytest-dev__pytest-7236",
+  "sympy__sympy-20801",
+  "django__django-14539",
+  "scikit-learn__scikit-learn-10844",
+  "sympy__sympy-13878",
+  "django__django-14404",
+  "scikit-learn__scikit-learn-14983",
+  "sphinx-doc__sphinx-9281",
+  "pydata__xarray-6721",
+  "matplotlib__matplotlib-23412",
+  "django__django-13794",
+  "scikit-learn__scikit-learn-9288",
+  "sympy__sympy-19637",
+  "django__django-16255",
+  "sympy__sympy-15976",
+  "django__django-12276",
+  "django__django-14915"
+ ],
+ "tune_sha256": "20c673a8b586084485ebf2d0d69642ab11b077a8e9ab9b26adbfd8fbf0c54d26"
+}
