@@ -136,7 +136,7 @@ def render(h):
           f"- Tasks run on a dirty testbed: {', '.join(h['dirty_testbed']) or 'none'}",
           f"- AIE commit(s): {', '.join(sorted(h['aie_commits'])) or 'unknown'}", "",
           "## Limits", "",
-          "- Ambig-SWE is a public benchmark. Models may have seen it.",
+          "- Ambig-SWE is a public benchmark. Models may have seen it. See [RESULTS_CHECK.md](RESULTS_CHECK.md) for the results check, including the patches identical to the official fix.",
           "- 50 tasks is small. The score swings about ±14 points by chance.",
           "- The 61.6% baseline is not like for like. It ran in OpenHands, not AIE. Its reporter used GPT-4o, ours uses DeepSeek. "
           "Its reporter answered every time the agent paused, ours only answers when AIE asks. "

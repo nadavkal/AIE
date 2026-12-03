@@ -104,7 +104,7 @@ A task is re-run once after a harness, auth or grader failure. The re-run row re
 
 ## Limits
 
-- Ambig-SWE is a public benchmark. Models may have seen it.
+- Ambig-SWE is a public benchmark. Models may have seen it. See [RESULTS_CHECK.md](RESULTS_CHECK.md) for the results check, including the patches identical to the official fix.
 - 50 tasks is small. The score swings about ±14 points by chance.
 - The 61.6% baseline is not like for like. It ran in OpenHands, not AIE. Its reporter used GPT-4o, ours uses DeepSeek. Its reporter answered every time the agent paused, ours only answers when AIE asks. It used an older model (Claude Sonnet 4). AIE uses newer models, so beating the line does not isolate what AIE adds.
 - The scored set was not frozen before tuning in the usual sense. The task order was committed on D0, before any tuning, and the gold filter does not depend on AIE. So the set was already determined, but the walk revealed it. This differs from the wording in SPECS §7.
