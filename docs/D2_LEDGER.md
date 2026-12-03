@@ -1,0 +1,25 @@
+# SDD ledger — plan: /Users/nadavkal/repos/aie-oss/docs/PLAN_D2.md
+Spec: docs/DESIGN.md + docs/SPECS.md; prior rulings: docs/D1_LEDGER.md
+Ruling: same review policy as D1 — reviews for safety task 1; bench tasks 2-4 verified by self-checks + live runs; Task 3 implemented in parallel with Task 1 (disjoint files, own-file staging) because gold filtering is long-running — cost if wrong: an index-lock retry.
+Task 1: implementer DONE_WITH_CONCERNS (ee57e5c, aa619ac): probe a-d pass, proxy reachable on 127.0.0.1 via host.docker.internal. Concerns: coder Bash uses base python not testbed env; bind-mounting a clean clone over /testbed drops image build artifacts (compiled extensions) → C-extension repos break; aie stop leaves coder container.
+Ruling (bench mode, SWE-bench style): no bind mount over /testbed. Coder container = `docker run -d --name aie-<id>` from the task image (kept across attempts, removed at handback/stop), Claude via `docker exec -i` with PATH=/opt/miniconda3/envs/testbed/bin:$PATH; patch = `git -C /testbed add -A -N && git -C /testbed diff --binary` minus junk paths, run INSIDE the container (disposable; host never runs git there). Checks = fresh `docker run --rm --network none` from the image, `git apply` the patch inside, then the check; base checks = fresh container with only test hunks applied. Bench evidence `sha` = sha256 of the patch; no host verify_checkout/branch in bench mode. Host repo copy is used only for the Claude-role snapshot. — cost if wrong: diverges from local mode, but matches the official grader's environment exactly.
+Task 3: complete (commit d6201bf; gold run pid 42806 in background, rows per batch of 10; preds-*.jsonl untracked)
+Task 2: complete (4407664; image HEAD = base_commit + mode-only setup commit, host copy reset to base_commit; leak check via reverse-apply)
+Task 1: fix round 1/5 (bench SWE-bench-style container flow; patch vs image HEAD; commit 6c86792)
+Task 1: review — Needs fixes: I1 failed git apply on base counts as fails_on_base (fail-open). Minors to fold: --no-renames, --no-textconv, byte-safe patch decode, check container leak on stop, bounded wait after timeout, path parsing from +++ lines.
+Task 1 minor 8 resolved by existing evidence: unauthenticated POST to 9Router returned 401 (spike 2026-12-03), so a coder bypassing the proxy has no key and no access.
+Task 1: open (controller to verify during Task 4/5 live runs): image /testbed working tree clean at HEAD across tasks.
+Task 1: fix round 2/5 (I1 + minors; commit 151dea5)
+Task 1: complete (commits ee57e5c..151dea5, re-review: all addressed)
+Task 1: minor (deferred): binary-only changes missing from touched.json/base hunks; summary write_text without errors= on non-UTF-8 filenames; _file_chunks splitlines on \x0c.
+Task 4: complete (commit f1a2cb0; real run django__django-14404 resolved, merge_ready, $0.152, 224 s, 0 questions)
+Controller fix: gold.py stalled at 10/20 (kept eligible images = disk cap); now frees all graded images (5475c4f)
+Task 3 output: tuning set frozen (d826480); sha 20c673a8b586
+Task 5: candidate 1 django__django-15104 resolved, 0 questions (127 s, $0.119) → not Milestone A
+Task 5: candidates 2-3 (pytest-7236 resolved/AIE blocked; django-14539 resolved) — 0 questions on all 3. Milestone A as defined (recorded question) NOT met after 3 candidates; mechanics of the ask→reporter loop untested live. Escalated to operator.
+Task 5: reporter fix (9Router SSE) + ask-loop test passed (ticket 20261203-183603-ce48: 2 questions, 2 answers, re-plan, merge_ready); commit 53e2acd. D2 gate settled per operator decision.
+Final review D2 (9db5689..53e2acd): Needs fixes — C1 reused run_id → stale grades on re-run; I1 one exception kills the run (ex.map); I2 swebench clean_images deletes other worker's image (cache_level); I3 gateway/role failures not retried, error.txt not cleared; I4 APPLY_PATCH_FAIL misfiled as grader; I5 bench coder has WebFetch + network (could fetch upstream fix); I6 disk 17 GiB free, 13 swebench images; I7 clean /testbed unverified; I8 D4 path not built (D4 plan).
+Ruling (scoring rules, from PRD/Design 13b.2): official grade of the last non-empty patch counts, including AIE-blocked patches. Rows with category harness/auth/grader are re-run once (new run_id), never scored as failures unless the re-run fails the same way; gold-filter harness errors are retried once before exclusion. — cost if wrong: none hidden; every re-run and exclusion is listed in results.
+Ruling I5: restrict bench coder tools to Bash,Edit,Read,Write,Glob,Grep (no WebFetch/WebSearch) and keep the transcript (copy /root/.claude/projects out before rm) for an audit grep of github.com / pip download / git fetch.
+Final fix wave D2: commits 53e2acd..ff500ae
+D2 COMPLETE: re-review clean; live check 2/2 resolved, transcripts parsed (4 and 9 Bash calls, net_flags 0), images capped at 10; leftovers fixed (107275d). Operator-approved cleanup: aie-task/* images + builder cache (host free 17→56 GiB); starryzhang/* (M0 SWE-bench-Live) images NOT removed — needs explicit approval.
