@@ -66,3 +66,20 @@ def test_config_rejects_bad_prefix(tmp_path):
     p.write_text('[roles]\ncoder = { harness="claude", model="openai/gpt", via="proxy" }\n')
     with pytest.raises(config.ConfigError):
         config.load(p)
+
+
+def test_roles_auth():
+    from aie import roles
+    with pytest.raises(roles.AuthPaused):
+        roles._classify({"is_error": True, "result": "OAuth access token has expired"}, "")
+    with pytest.raises(roles.AuthPaused):
+        roles._classify(None, "Error: usage limit reached")
+    with pytest.raises(roles.RoleError):
+        roles._classify({"is_error": True, "result": "boom"}, "")
+    roles._classify({"is_error": False, "result": "ok"}, "")
+    for r in ("planner", "plan_reviewer", "coder", "code_reviewer"):
+        out = roles.render(r, ticket="T", plan="P", answers="A", budget="B", goal="G",
+                           checks="C", feedback="F", diff="D", evidence="E", review_gaps="R")
+        assert "{ticket}" not in out and "{plan}" not in out
+    assert roles.json_block('x ```json\n{"a":1}\n``` y ```json\n{"a":2}\n```') == {"a": 2}
+    assert '"verdict"' in roles.render("code_reviewer")
