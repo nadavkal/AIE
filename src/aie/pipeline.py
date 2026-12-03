@@ -1,0 +1,412 @@
+"""Ticket pipeline: plan -> ask -> plan review -> implement -> verify -> code review -> repair -> handback
+(DESIGN section 4, SPECS sections 2-4). Never waits on a human: pauses write state and return."""
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import checks, config, cost, proxy, roles, ticket, workspace
+
+READ_ONLY = ["--tools", "Read,Grep,Glob"]
+PLAN_FILES = ("plan.json", "plan.md", "plan_review.json", "plan.asked")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _read(p: Path, default=""):
+    return p.read_text() if p.exists() else default
+
+
+def _jsonl(p: Path) -> list[dict]:
+    return [json.loads(x) for x in _read(p).splitlines() if x.strip()]
+
+
+def _set(d: Path, state: dict, **kw) -> dict:
+    state.update(kw)
+    ticket.save(d, state)
+    return state
+
+
+def _pause(d, state, reason):
+    _set(d, state, status="paused", reason=reason, step_started=False)
+
+
+def _work(state) -> Path:
+    return config.home() / "work" / state["id"]
+
+
+def _snapshot(state) -> Path:
+    # shortcut: a snapshot left half-extracted by a crash is reused as is; delete work/<id> to redo it
+    snap = _work(state) / "snapshot"
+    if not snap.exists():
+        workspace.snapshot(Path(state["repo"]), state["base_sha"], snap)
+    return snap
+
+
+def _fresh(path: Path) -> Path:
+    """A dir no check has run in: anything left from a crashed run is removed, never reused."""
+    if path.exists():
+        shutil.rmtree(path)
+    return path
+
+
+def _save_claude(d: Path, step: str, result: dict) -> None:
+    """Write <step>.claude.json, carrying over the cost of earlier runs of the same step (re-plan, attempt 2):
+    cost.write only sums the fixed file names, so overwriting would drop spend."""
+    p = d / f"{step}.claude.json"
+    prior = cost.claude_usd(json.loads(p.read_text())) if p.exists() else 0.0
+    if prior:
+        mu = dict(result.get("modelUsage") or {})
+        if not any(m.get("costUSD") for m in mu.values()):
+            mu = {"this_run": {"costUSD": float(result.get("total_cost_usd") or 0)}}
+        mu["aie_prior_runs"] = {"costUSD": prior}
+        result = {**result, "modelUsage": mu}
+    p.write_text(json.dumps(result, indent=2))
+
+
+def _answers(d: Path) -> str:
+    qs = {q["n"]: q for q in _jsonl(d / "questions.jsonl")}
+    out = []
+    for a in _jsonl(d / "answers.jsonl"):
+        q = qs.get(a.get("n"), {})
+        out.append(f"Q{a.get('n')}: {q.get('text', '?')}\nA: {a.get('text', '')}")
+    return "\n\n".join(out) or "(none)"
+
+
+def _verdict(text: str) -> dict:
+    v = roles.json_block(text)
+    if not isinstance(v, dict) or v.get("verdict") not in ("pass", "fail"):
+        return {"verdict": "fail", "gaps": ["reviewer gave no valid verdict JSON"]}
+    return {"verdict": v["verdict"], "gaps": [str(g) for g in v.get("gaps") or []]}
+
+
+def _claude_role(d, state, cfg, role, step, prompt) -> dict:
+    result = roles.run_claude(role, prompt, _snapshot(state), cfg["roles"][role]["model"], READ_ONLY)
+    _save_claude(d, step, result)
+    return result
+
+
+# ---- patch helpers -------------------------------------------------------------------------------------------
+
+def _file_chunks(patch: str) -> list[tuple[str, str]]:
+    """Split extract_patch output into (path, chunk) per file. Hunk line counts are tracked so a removed line
+    that starts with '-- ' is never mistaken for a file header."""
+    chunks, cur, old, new = [], None, 0, 0
+    for line in patch.splitlines(keepends=True):
+        if old <= 0 and new <= 0 and line.startswith("--- "):
+            cur = [line]
+            chunks.append(cur)
+            continue
+        if cur is None:
+            continue
+        cur.append(line)
+        m = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)
+        if m and old <= 0 and new <= 0:
+            old, new = int(m[1] or 1), int(m[2] or 1)
+        elif line.startswith("-"):
+            old -= 1
+        elif line.startswith("+"):
+            new -= 1
+        elif line.startswith(" "):
+            old, new = old - 1, new - 1
+    out = []
+    for c in chunks:
+        a = c[0][4:].strip()
+        b = c[1][4:].strip() if len(c) > 1 and c[1].startswith("+++ ") else "/dev/null"
+        path = b[2:] if b != "/dev/null" else a[2:]
+        out.append((path, "".join(c)))
+    return out
+
+
+def _is_test(path: str) -> bool:
+    p = Path(path)
+    return ("tests" in p.parts[:-1] or p.name == "conftest.py"
+            or (p.suffix == ".py" and (p.name.startswith("test_") or p.stem.endswith("_test"))))
+
+
+def _diffstat(patch: str) -> str:
+    rows = []
+    for path, chunk in _file_chunks(patch):
+        lines = chunk.splitlines()[2:]
+        add = sum(1 for x in lines if x.startswith("+"))
+        rem = sum(1 for x in lines if x.startswith("-"))
+        rows.append(f"- `{path}` +{add} -{rem}")
+    return "\n".join(rows) or "- (no change)"
+
+
+# ---- steps ---------------------------------------------------------------------------------------------------
+
+def _plan(d, state, cfg):
+    prompt = roles.render("planner", ticket=_read(d / "ticket.md"), answers=_answers(d),
+                          review_gaps="\n".join(f"- {g}" for g in json.loads(_read(d / "review_gaps.json", "[]"))))
+    text = _claude_role(d, state, cfg, "planner", "plan", prompt).get("result") or ""
+    plan = roles.json_block(text)
+    (d / "plan.md").write_text(text)
+    (d / "plan.json").write_text(json.dumps(plan if isinstance(plan, dict) else {}, indent=2))
+
+
+def _review_fail(d, state, gaps) -> bool:
+    """One planner revision with the gaps, then the operator. Returns True to keep looping."""
+    (d / "plan_review.json").write_text(json.dumps({"verdict": "fail", "gaps": gaps}, indent=2))
+    if state["plan_revisions"] >= 1:
+        _pause(d, state, "operator")
+        return False
+    (d / "review_gaps.json").write_text(json.dumps(gaps))
+    for f in PLAN_FILES:
+        (d / f).unlink(missing_ok=True)
+    _set(d, state, plan_revisions=state["plan_revisions"] + 1)
+    return True
+
+
+def _ask(d, state, plan) -> str:
+    """'ok' (no asks), 'replan' (all answered) or 'pause'. Answers are matched to questions by n, not counted."""
+    asks = [u for u in plan.get("unknowns") or [] if u.get("decision") == "ask"]
+    if not asks:
+        return "ok"
+    qs = _jsonl(d / "questions.jsonl")
+    if not (d / "plan.asked").exists():
+        if state["plan_revisions"] >= 2:  # asked again after answers came back: stop the ask loop
+            _pause(d, state, "operator")
+            return "pause"
+        with open(d / "questions.jsonl", "a") as f:
+            for i, u in enumerate(asks, start=len(qs) + 1):
+                f.write(json.dumps({"n": i, "to": u.get("to") or "default", "text": u.get("question", ""),
+                                    "ts": _now()}) + "\n")
+        (d / "plan.asked").write_text("")
+        _pause(d, state, "answer")
+        return "pause"
+    answered = {a.get("n") for a in _jsonl(d / "answers.jsonl")}
+    if not all(q["n"] in answered for q in qs):
+        _pause(d, state, "answer")
+        return "pause"
+    for f in PLAN_FILES:  # plan.claude.json is kept: _save_claude carries its spend into the re-plan
+        (d / f).unlink(missing_ok=True)
+    _set(d, state, plan_revisions=state["plan_revisions"] + 1)
+    return "replan"
+
+
+def _plan_review(d, state, cfg) -> bool:
+    prompt = roles.render("plan_reviewer", ticket=_read(d / "ticket.md"), plan=_read(d / "plan.md"),
+                          answers=_answers(d),
+                          budget=f"${state['budget_usd']:.2f} per ticket, ${state['spent_usd']:.2f} spent so far")
+    v = _verdict(_claude_role(d, state, cfg, "plan_reviewer", "plan_review", prompt).get("result"))
+    if v["verdict"] != "pass":
+        return _review_fail(d, state, v["gaps"] or ["plan review failed"])
+    (d / "plan_review.json").write_text(json.dumps(v, indent=2))
+    return True
+
+
+def _implement(d, state, cfg, plan) -> str | None:
+    """Returns a block reason when the coder dir can't be trusted (extract_patch refused it)."""
+    adir = d / f"attempt-{state['attempt']}"
+    adir.mkdir(exist_ok=True)
+    snap = _snapshot(state)
+    cdir = _work(state) / "coder"
+    if not cdir.exists():  # repair attempts (and a resumed attempt) reuse it as is: no git in it
+        workspace.coder_dir(Path(state["repo"]), state["base_sha"], cdir)
+    pc, lim = cfg["proxy"], cfg["limits"]
+    dummy = secrets.token_hex(16)
+    srv = proxy.serve(0, pc["upstream"], proxy.read_key(pc["keychain_item"]), dummy, pc["allowed_model_prefix"],
+                      d / "usage.jsonl")
+    try:
+        prompt = roles.render("coder", goal=plan.get("goal", ""), plan=_read(d / "plan.md"), answers=_answers(d),
+                              checks="\n".join(f"- `{c['cmd']}`: {c.get('proves', '')}" for c in plan["checks"]),
+                              feedback=_read(adir / "feedback.md"))
+        try:
+            result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
+                                         cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
+                                         timeout_s=lim["coder_max_minutes"] * 60)
+        except roles.RoleError as e:  # turn/time cap is an attempt limit: still verify whatever it left
+            result = {"is_error": True, "aie_error": str(e)}
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    (adir / "coder.json").write_text(json.dumps(result, indent=2))
+    try:
+        patch = workspace.extract_patch(snap, cdir)
+    except ValueError as e:
+        return f"coder dir refused: {e}"
+    (adir / "patch.diff").write_text(patch)
+    return None
+
+
+def _failed(cmd, tail):
+    # exit 1, not None: outcome() fails, and an empty/unappliable patch doesn't trigger a paid code review
+    return {"sha": None, "cmd": cmd, "exit": 1, "tail": tail, "base": False}
+
+
+def _verify(d, state, plan):
+    repo, work, n = Path(state["repo"]), _work(state), state["attempt"]
+    patch = _read(d / f"attempt-{n}" / "patch.diff")
+    if not patch.strip():
+        evidence = [_failed("(aie) apply patch", "no change produced")]
+    else:
+        vdir = _fresh(work / f"verify-{n}")
+        goal = (plan.get("goal") or "change").strip().splitlines()[0][:72]
+        try:
+            sha = workspace.verify_checkout(repo, state["base_sha"], patch, state["branch"], vdir,
+                                            message=f"aie: {goal} (ticket {state['id']})")
+        except subprocess.CalledProcessError as e:
+            evidence = [_failed("(aie) git apply", (e.stderr or str(e))[-2000:])]
+        else:
+            evidence = checks.run(vdir, plan["checks"], sha)
+            on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
+            if on_base:
+                # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
+                # exist on base, or its check "fails on base" trivially. git runs before any check in this dir.
+                test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
+                bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
+                if test_patch:
+                    workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
+                for e in checks.run(bdir, on_base, state["base_sha"], base=True):
+                    evidence.append({**e, "base_test_patch": bool(test_patch)})
+    (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
+
+
+def _touched(patch: str) -> set[str]:
+    return {line[6:].strip() for line in patch.splitlines() if line.startswith(("+++ b/", "--- a/"))}
+
+
+def _code_review(d, state, cfg, plan):
+    evidence = json.loads(_read(d / "evidence.json", "[]"))
+    patch = _read(d / f"attempt-{state['attempt']}" / "patch.diff")
+    trigger = patch.strip() and (any(e["exit"] in (126, 127, None) for e in evidence if not e["base"])
+                                 or _touched(patch) - set(plan.get("files") or []) or plan.get("risk"))
+    if not trigger:
+        v = {"verdict": "skipped"}
+    else:
+        prompt = roles.render("code_reviewer", plan=_read(d / "plan.md"), diff=patch,
+                              evidence=json.dumps(evidence, indent=2))
+        v = _verdict(_claude_role(d, state, cfg, "code_reviewer", "code_review", prompt).get("result"))
+    (d / "code_review.json").write_text(json.dumps(v, indent=2))
+
+
+def _feedback(evidence, review) -> str:
+    out = [f"Check `{e['cmd']}`{' on base' if e['base'] else ''} exited {e['exit']}:\n```\n{e['tail'][-1500:]}\n```"
+           for e in evidence if (e["exit"] != 0) != e["base"] or e["exit"] is None]
+    out += [f"Reviewer gap: {g}" for g in review.get("gaps") or []]
+    return "\n\n".join(out) or "The last attempt did not pass verification."
+
+
+def _handback(d, state, plan, outcome, note=""):
+    c = cost.write(d)
+    state = ticket.load(d)
+    n = state["attempt"]
+    patch = _read(d / f"attempt-{n}" / "patch.diff")
+    evidence = json.loads(_read(d / "evidence.json", "[]"))
+    review = json.loads(_read(d / "code_review.json", "{}"))
+    calls = [f"- Proceeded: {u.get('question')} ({u.get('evidence')})" for u in plan.get("unknowns") or []
+             if u.get("decision") == "proceed"]
+    if plan.get("risk"):
+        calls.append(f"- Plan risk: {plan['risk']}")
+    calls += [f"- Code review gap: {g}" for g in review.get("gaps") or []]
+    rows = [f"- `{e['cmd']}`{' (base' + (', test hunks applied' if e.get('base_test_patch') else '') + ')' if e['base'] else ''}"
+            f": exit {e['exit']}" for e in evidence]
+    secs = (datetime.now(timezone.utc) - datetime.fromisoformat(state["started_at"])).total_seconds()
+    text = "\n".join([
+        f"# Ticket {state['id']}: {outcome}", "",
+        f"Branch `{state['branch']}`, attempt {n}." + (f"\n\n**Note:** {note}" if note else ""), "",
+        "## What changed", _diffstat(patch), "",
+        "## Checks", "\n".join(rows) or "- (none ran)", "",
+        f"Code review: {review.get('verdict', 'not run')}", "",
+        "## Open judgment calls", "\n".join(calls) or "- (none)", "",
+        f"## Time and cost\n- Elapsed: {secs / 60:.1f} min",
+        f"- DeepSeek ${c['deepseek_usd']:.4f}, Claude ${c['claude_usd']:.4f}, total ${c['total_usd']:.4f}", ""])
+    (d / "summary.md").write_text(text)
+    _set(d, state, status="done", outcome=outcome, reason=None, step="handback", step_started=False)
+
+
+def _decide(d, state, plan) -> bool:
+    """Repair or hand back after verify + code review. Returns True to keep looping."""
+    evidence = json.loads(_read(d / "evidence.json"))
+    review = json.loads(_read(d / "code_review.json"))
+    failed = checks.outcome(evidence, plan) != "merge_ready" or review.get("verdict") == "fail"
+    if failed and state["attempt"] == 1:
+        nxt = d / "attempt-2"
+        nxt.mkdir(exist_ok=True)
+        (nxt / "feedback.md").write_text(_feedback(evidence, review))  # feedback first, then drop old outputs
+        (d / "evidence.json").unlink()
+        (d / "code_review.json").unlink()
+        _set(d, state, attempt=2, step="repair", step_started=False)
+        return True
+    _handback(d, state, plan, "blocked" if failed else "merge_ready")
+    return False
+
+
+# ---- runner --------------------------------------------------------------------------------------------------
+
+def _loop(d: Path):
+    cfg = config.load()
+    state = ticket.load(d)
+    if state["status"] == "done":
+        return
+    _set(d, state, status="running", reason=None, pid=os.getpid())
+    while True:
+        cost.write(d)  # writes spent_usd into state.json
+        state = ticket.load(d)
+        if state["spent_usd"] >= state["budget_usd"]:
+            return _pause(d, state, "budget")
+        step = ticket.next_step(d, state)
+        plan = json.loads(_read(d / "plan.json", "{}"))
+        if step in ("ask", "plan_review"):  # ticket._done counts answers; the ask rules live here
+            problems = ticket.validate_plan(plan)
+            if problems:
+                if _review_fail(d, state, problems):
+                    continue
+                return
+            r = _ask(d, state, plan)
+            if r == "pause":
+                return
+            if r == "replan":
+                continue
+            step = "plan_review"
+        if step in ("implement", "verify", "code_review", "handback") and \
+                json.loads(_read(d / "plan_review.json", "{}")).get("verdict") != "pass":
+            return _pause(d, state, "operator")  # a failed review on disk never reaches the coder
+        _set(d, state, step=step or "handback", step_started=True)
+        if step == "plan":
+            _plan(d, state, cfg)
+        elif step == "plan_review":
+            if not _plan_review(d, state, cfg):
+                return
+        elif step == "implement":
+            reason = _implement(d, state, cfg, plan)
+            if reason:
+                return _handback(d, state, plan, "blocked", reason)
+        elif step == "verify":
+            _verify(d, state, plan)
+        elif step == "code_review":
+            _code_review(d, state, cfg, plan)
+        elif step == "handback":
+            if not _decide(d, state, plan):
+                return
+            continue
+        else:
+            return
+        _set(d, ticket.load(d), step_started=False)
+
+
+def run(d: Path) -> None:
+    try:
+        _loop(d)
+    except roles.AuthPaused as e:
+        print(f"aie: paused (auth): {e}", file=sys.stderr)
+        _pause(d, ticket.load(d), "auth")
+    except Exception:
+        tb = traceback.format_exc()
+        (d / "error.txt").write_text(tb)
+        print(f"aie: ticket {d.name} blocked by an error, see {d / 'error.txt'}", file=sys.stderr)
+        state = ticket.load(d)
+        _set(d, state, status="done", outcome="blocked", reason=None, step_started=False)
+
+
+if __name__ == "__main__":
+    run(Path(sys.argv[1]))
