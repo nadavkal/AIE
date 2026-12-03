@@ -58,8 +58,9 @@ def _ensure_image(iid):
 
 def _free_image(iid):
     try:  # best effort: a docker hiccup here must not discard the paid grade
-        if len(local_images()) > MAX_IMAGES:
-            subprocess.run(["docker", "rmi", image_name(iid)], capture_output=True)
+        with LOCK:  # operator rule: delete an image once its task is done, unless another worker runs it now
+            if iid not in ACTIVE:
+                subprocess.run(["docker", "rmi", image_name(iid)], capture_output=True)
     except Exception as e:
         print(f"bench: could not free {iid}: {e}", file=sys.stderr)
 
@@ -183,7 +184,6 @@ def _run_task(instance_id: str, set_name: str, info: dict, t0: float) -> dict:
            "claude_usd": c["claude_usd"], "wall_s": round(time.time() - t0),
            "failure_category": category(g["resolved"], st, err, stuck), "ticket": st["id"],
            "net_flags": net_flags(d / "coder_transcript"), "dirty_testbed": dirty}
-    _free_image(instance_id)
     return row
 
 
@@ -201,6 +201,7 @@ def run_task(instance_id: str, set_name: str, rerun_of: str = "") -> dict:
             workspace.rm_container(f"aie-{info['d'].name}", info["d"] / "coder_transcript")
         with LOCK:
             ACTIVE.discard(instance_id)
+        _free_image(instance_id)
     row.update(rerun_of=rerun_of, aie_commit=AIE_COMMIT)
     _write(row)
     return row
