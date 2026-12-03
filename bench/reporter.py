@@ -42,7 +42,12 @@ def _call(proxy_url, dummy, system, messages):
         headers={"authorization": f"Bearer {dummy}", "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:
-        body = json.load(r)
+        ctype, raw = r.headers.get("content-type", ""), r.read().decode()
+    if "event-stream" in ctype:  # 9Router streams even when stream is not requested
+        events = [json.loads(l[5:]) for l in raw.splitlines() if l.startswith("data:") and l[5:].strip().startswith("{")]
+        return "".join(e["delta"].get("text", "") for e in events
+                       if e.get("type") == "content_block_delta").strip()
+    body = json.loads(raw)
     return "".join(b.get("text", "") for b in body["content"] if b.get("type") == "text").strip()
 
 
