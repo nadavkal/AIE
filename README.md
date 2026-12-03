@@ -1,6 +1,6 @@
 # AIE
 
-AIE is a self-hosted autonomous software engineer. You give it a ticket. It gives back a verified, merge-ready git branch in your local repo. When the ticket leaves out something it can't safely guess, it asks you.
+AIE is a self-hosted autonomous software engineer. You give it a ticket. It gives back a git branch in your local repo that it has checked and judges merge-ready. You still review it. When the ticket leaves out something it can't safely guess, it asks you.
 
 Local only today. Delivery to GitHub comes next.
 
@@ -18,7 +18,11 @@ Read it with these limits in mind:
 - AIE asked 0 questions on the 50 tasks. On every task it judged the gaps safe to fill itself: 105 unknowns, all marked proceed. So this score does not test the ask loop.
 - The ask loop does work. [docs/evidence/d2_milestone_a.md](docs/evidence/d2_milestone_a.md) shows it on a synthetic ambiguous ticket. It asked two questions and used the answers. That test was not officially graded.
 - 13 of the 41 resolved patches are identical to the official fix. Most are 1–3 line fixes. Some may come from the planner model recalling public upstream fixes. We can't tell which, so the score is not adjusted.
-- AIE's own gate blocked 3 patches the grader accepted. A fix is planned.
+- AIE's own gate blocked 4 patches the grader accepted. A fix is planned.
+- AIE said `merge_ready` on 7 tasks the grader rejected (44 merge_ready, 41 resolved). Review the branch before merging.
+- The scored set was not frozen before tuning in the usual sense. The task order was committed first, but the walk revealed the set. This differs from `docs/SPECS.md` section 7.
+- Ambig-SWE's authors say its missing information is harsher than in real tickets.
+- The run was on a macOS ARM host with x86 emulation. Environment failures count as not resolved.
 
 ## Requirements
 
@@ -33,6 +37,7 @@ No API keys. Claude roles use your Claude Code login. DeepSeek goes through 9Rou
 ## Install and first run
 
 ```sh
+git clone <repo-url> && cd aie-oss
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e .    # editable: AIE reads prompts/ from this checkout
 ```
@@ -63,8 +68,8 @@ See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay question
 ## How it works
 
 1. The planner (Claude Opus 5.5) reads the repo and writes a plan: checks, files, and a list of unknowns.
-2. The plan reviewer (Claude Sonnet 5.5) checks the plan. A weak plan goes back to the planner.
-3. If an unknown is not safe to guess, AIE pauses and asks you. Your answer goes back into the plan.
+2. If an unknown is not safe to guess, AIE pauses and asks you. Your answer goes back into the plan.
+3. The plan reviewer (Claude Sonnet 5.5) checks the plan. A weak plan goes back to the planner.
 4. The coder (DeepSeek v4.1 flash, via 9Router) works in a sandboxed clone of the repo.
 5. AIE applies the patch in a fresh clone, commits it to `aie/<id>`, and runs the planned checks, also against the base commit.
 6. The code reviewer (Claude Sonnet 5.5) reviews the diff. If it finds problems, the coder gets one repair attempt.
@@ -78,12 +83,15 @@ Needs the `bench` extra, Docker, and the same Claude and 9Router setup.
 
 ```sh
 pip install -e '.[bench]'
+# bench.scored resumes from committed results, so reset to before the scored run first:
+git checkout d4-freeze -- bench/out/results.csv bench/out/gold.csv bench/out/sets.json
 python -m bench.scored    # picks the 50 tasks, runs AIE and grades it with swebench
 python -m bench.score     # computes the headline and writes docs/RESULTS.md
-python -m bench.check     # the results check
 ```
 
-The published run cost about $13 and took about 2.5 hours on 2 workers.
+The published run cost about $13. It took about 2.5 hours of summed task time, about 2.1 hours wall-clock on 2 workers.
+
+`python -m bench.check` (the results check) reads the AIE ticket folders in `~/.aie/tickets/`. It works only on the machine that ran the benchmark.
 
 ## License
 
