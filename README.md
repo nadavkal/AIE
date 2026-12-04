@@ -63,7 +63,7 @@ aie status
 
 ## Use from Claude Code
 
-See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay questions to you word for word, and report the result.
+See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay questions to you word for word, record them on the Jira issue when the ticket came from Jira, and report the result.
 
 ## How it works
 
