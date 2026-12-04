@@ -1,0 +1,264 @@
+"""SWE-bench Pro v1 (public, 731 tasks) adapter: tickets, images, history cleanup, official local grading.
+Usage: python -m bench.pro order | sanity N | run N [--parallel 2] | --check
+Writes only bench/out/pro_*. The Ambig-SWE files stay untouched."""
+import ast
+import csv
+import hashlib
+import json
+import random
+import re
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).parent
+OUT, DATA = HERE / "out", HERE / "data" / "pro_v1.json"
+VENDOR = HERE / "vendor" / "SWE-bench_Pro-os"
+VENDOR_COMMIT = "66f92766bba642462d4bbe5479e83f91f9211862"
+VENV_PY = HERE / "vendor" / ".venv" / "bin" / "python"
+HF_REV = "2d52cb3df914a3fcf80c7f66738b3a88ae37fc50"
+SEED = 20261204
+ORDER, SANITY = OUT / "pro_order.json", OUT / "pro_sanity.csv"
+COST_STOP = 1.0  # operator rule: stop the trial when the average cost per task passes $1
+BUDGET = 2.0  # per ticket; AIE's local default
+
+# One-time cleanup of /app in a fresh container: v1 images ship the full upstream history, including the fixing
+# commit. Keep only HEAD (= base_commit) and its ancestors, drop every ref, stash, reflog and hook, then gc so newer
+# objects are gone. Untracked files already in the image (e.g. redis data) go to info/exclude, so they never
+# enter a patch. The config is reset so no remote or core.* setting survives.
+PREP = r"""set -e
+cd /app
+git status --porcelain --untracked-files=normal | sed -n 's/^?? //p' >> .git/info/exclude
+git checkout -q --detach HEAD
+git for-each-ref --format='%(refname)' | while read -r r; do git update-ref -d "$r"; done
+git stash clear 2>/dev/null || true
+rm -rf .git/hooks .git/logs .git/FETCH_HEAD .git/ORIG_HEAD .git/MERGE_HEAD .git/refs/original
+printf '[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n' > .git/config
+git reflog expire --expire=now --all
+git gc -q --prune=now
+"""
+
+
+def leak_cmd(base, fix):
+    """Fails (exit 1) if the fixing commit or any commit not an ancestor of base is still reachable or stored."""
+    return (f"cd /app && test \"$(git rev-parse HEAD)\" = {base} && ! git cat-file -e {fix}^{{commit}} 2>/dev/null"
+            f" && test \"$(git rev-list --all | wc -l)\" = \"$(git rev-list {base} | wc -l)\"")
+
+
+def rows():
+    if not DATA.exists():
+        from datasets import load_dataset
+        ds = load_dataset("ScaleAI/SWE-bench_Pro", "v1", split="test", revision=HF_REV)
+        DATA.parent.mkdir(exist_ok=True)
+        DATA.write_text(json.dumps(list(ds)))
+    return {r["instance_id"]: r for r in json.loads(DATA.read_text())}
+
+
+def task(iid):
+    return rows()[iid]
+
+
+def fix_commit(iid):
+    return re.search(r"-([0-9a-f]{40})(?:-v|$)", iid).group(1)  # instance_<org>__<repo>-<fix sha>[-v<...>]
+
+
+def image_name(iid):
+    return f"jefzda/sweap-images:{task(iid)['dockerhub_tag']}"
+
+
+def ticket_text(r):
+    unq = lambda s: json.loads(s) if s.startswith('"') else s  # some fields are JSON-quoted strings
+    return (f"{unq(r['problem_statement']).strip()}\n\n## Requirements\n{unq(r['requirements']).strip()}\n\n"
+            f"## Interface\n{unq(r['interface']).strip()}\n")
+
+
+def make_order(ids, seed=SEED):
+    order = sorted(ids)
+    random.Random(seed).shuffle(order)
+    return order
+
+
+def _docker(*a, **kw):
+    return subprocess.run(["docker", *a], capture_output=True, text=True, **kw)
+
+
+def clean_git(iid, dest=None, claude_bin=None) -> dict:
+    """Run PREP + the leak check in a fresh container. Optionally copy the cleaned .git to dest and check that the
+    Linux claude binary starts in this image. Returns {"leak": "", "claude": ""} ("" = ok, else the problem)."""
+    r = task(iid)
+    mount = ["-v", f"{Path(claude_bin).resolve()}:/usr/local/bin/claude:ro"] if claude_bin else []
+    name = f"aie-pro-prep-{iid[-12:]}"
+    _docker("rm", "-f", name)
+    _docker("run", "-d", "--platform", "linux/amd64", "--network", "none", "--name", name, *mount,
+            "--entrypoint", "sleep", image_name(iid), "infinity", check=True)
+    try:
+        p = _docker("exec", name, "bash", "-c", PREP)
+        if p.returncode:
+            return {"leak": f"prep failed: {p.stderr[-200:]}", "claude": "not checked"}
+        leak = "" if _docker("exec", name, "bash", "-c", leak_cmd(r["base_commit"], fix_commit(iid))).returncode == 0 \
+            else "fix commit or newer history still reachable"
+        out = {"leak": leak, "claude": "not checked"}
+        if claude_bin:
+            v = _docker("exec", name, "claude", "--version")
+            out["claude"] = "" if v.returncode == 0 else f"exit {v.returncode}: {(v.stderr or v.stdout)[-150:]}"
+        if dest is not None:
+            import shutil
+            dest = Path(dest)
+            shutil.rmtree(dest, ignore_errors=True)
+            dest.mkdir(parents=True)
+            _docker("cp", f"{name}:/app/.git", str(dest / ".git"), check=True)  # history only: snapshots clone it
+        return out
+    finally:
+        _docker("rm", "-f", name)
+
+
+def make_ticket(iid):
+    from aie import pipeline, ticket
+    repo = Path.home() / ".aie" / "work" / "bench-repos" / iid
+    chk = clean_git(iid, dest=repo)
+    if chk["leak"]:
+        raise RuntimeError(f"{iid}: {chk['leak']}")  # a harness row, never scored
+    d = ticket.new(ticket_text(task(iid)), str(repo), mode="bench", budget=BUDGET)
+    st = ticket.load(d)
+    assert st["base_sha"] == task(iid)["base_commit"], st["base_sha"]
+    st["ask_rounds"] = 2  # operator ruling: no questions on Pro (no reporter; other agents can't ask either)
+    st["bench"] = {"instance_id": iid, "image": image_name(iid), "workdir": "/app", "setup": "", "path": None,
+                   "prep": PREP, "claude_bin": str(Path.home() / ".aie" / "bin" / "claude-linux-x64")}
+    ticket.save(d, st)
+    (d / "review_gaps.json").write_text(json.dumps([pipeline.NO_MORE_ASKS]))
+    return d
+
+
+def grade(preds: dict, run_id: str) -> dict:
+    """Official v1 grading (vendored swe_bench_pro_eval.py, local Docker). Resolved = every fail_to_pass and
+    pass_to_pass test PASSED, as the script itself decides. No output.json = harness error (None), not a fail."""
+    out_dir = (HERE / "logs" / "pro" / run_id).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "samples.jsonl").write_text("".join(json.dumps(task(i)) + "\n" for i in preds))
+    (out_dir / "patches.json").write_text(json.dumps(
+        [{"instance_id": i, "patch": p, "prefix": "aie"} for i, p in preds.items()]))
+    p = subprocess.run([str(VENV_PY), "swe_bench_pro_eval.py", "--raw_sample_path", str(out_dir / "samples.jsonl"),
+                        "--patch_path", str(out_dir / "patches.json"), "--output_dir", str(out_dir),
+                        "--scripts_dir", "run_scripts", "--use_local_docker", "--docker_platform", "linux/amd64",
+                        "--num_workers", "1", "--dockerhub_username", "jefzda", "--redo"],
+                       cwd=VENDOR, capture_output=True, text=True)
+    (out_dir / "eval.log").write_text(p.stdout[-20000:] + "\n--- stderr\n" + p.stderr[-20000:])
+    res = {}
+    for i in preds:
+        f = out_dir / i / "aie_output.json"
+        if not f.exists():
+            res[i] = {"resolved": None, "error": f"no output.json (eval rc={p.returncode})"}
+            continue
+        passed = {t["name"] for t in json.loads(f.read_text())["tests"] if t["status"] == "PASSED"}
+        need = set(ast.literal_eval(task(i)["fail_to_pass"])) | set(ast.literal_eval(task(i)["pass_to_pass"]))  # as the script
+        res[i] = {"resolved": need <= passed, "error": None}
+    return res
+
+
+def order():
+    ids = make_order(rows())
+    ORDER.write_text(json.dumps({"seed": SEED, "hf_rev": HF_REV, "ids": ids,
+                                 "sha256": hashlib.sha256("\n".join(ids).encode()).hexdigest()}, indent=1) + "\n")
+    print(f"{len(ids)} ids, first: {ids[:3]}")
+
+
+def _ids(n):
+    return json.loads(ORDER.read_text())["ids"][:n]
+
+
+def sanity(n):
+    """$0 model spend: gold patch resolves, empty patch does not, history is clean, claude starts in the image."""
+    claude = Path.home() / ".aie" / "bin" / "claude-linux-x64"
+    with SANITY.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["instance_id", "language", "gold_resolved", "empty_resolved", "leak", "claude", "error"])
+        for i in _ids(n):
+            r = task(i)
+            _docker("pull", "-q", "--platform", "linux/amd64", image_name(i))
+            chk = clean_git(i, claude_bin=claude)
+            g = grade({i: r["patch"]}, f"gold-{i[-20:]}")[i]
+            e = grade({i: ""}, f"empty-{i[-20:]}")[i]
+            w.writerow([i, r["repo_language"], g["resolved"], e["resolved"], chk["leak"], chk["claude"],
+                        g["error"] or e["error"] or ""])
+            f.flush()
+            print(i, r["repo_language"], "gold", g["resolved"], "empty", e["resolved"], chk, flush=True)
+            _docker("rmi", image_name(i))
+
+
+def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
+    """AIE on the first n order IDs that passed sanity. Stops starting new tasks once avg cost > COST_STOP."""
+    from . import run
+    # ponytail: swap run.py's task hooks to Pro; a suite object if a third benchmark ever comes
+    run.image_name, run.make_ticket, run.grade, run.WORKDIR, run.RESULTS = image_name, make_ticket, grade, "/app", out
+    ok = {r["instance_id"] for r in csv.DictReader(SANITY.open())
+          if r["gold_resolved"] == "True" and r["empty_resolved"] == "False" and not r["leak"] and not r["claude"]}
+    ids, stop, lock, costs = [i for i in _ids(n) if i in ok], threading.Event(), threading.Lock(), []
+
+    def one(i):
+        if stop.is_set():
+            return None
+        row = run.run_task(i, "pro_trial")
+        if row.get("failure_category") in run.RERUN:
+            row = run.run_task(i, "pro_trial", rerun_of=row.get("ticket") or "(no ticket)")
+        with lock:
+            costs.append(float(row.get("deepseek_usd") or 0) + float(row.get("claude_usd") or 0))
+            if sum(costs) / len(costs) > COST_STOP:
+                stop.set()
+        print(row, flush=True)
+        return row
+
+    with ThreadPoolExecutor(parallel) as ex:
+        list(ex.map(one, ids))
+    print(f"done {len(costs)}/{len(ids)}, avg ${sum(costs) / max(len(costs), 1):.2f}" +
+          (" (stopped: cost)" if stop.is_set() else ""))
+
+
+def _check():
+    import tempfile
+    sys.path.insert(0, str(VENDOR))
+    from helper_code.image_uri import get_dockerhub_image_uri
+    sys.path.pop(0)
+    rs = rows()
+    assert len(rs) == 731
+    for i, r in list(rs.items())[:731]:  # our image name == the grader's
+        assert image_name(i) == get_dockerhub_image_uri(i, "jefzda", r["repo"]), i
+        assert len(fix_commit(i)) == 40 and r["base_commit"] != fix_commit(i), i
+    assert make_order(rs) == make_order(list(reversed(list(rs)))) and len(set(make_order(rs))) == 731
+    r = rs[make_order(rs)[0]]
+    t = ticket_text(r)
+    assert "## Requirements" in t and "## Interface" in t and not t.startswith('"')
+    added = [l[1:] for p in (r["patch"], r["test_patch"]) for l in p.splitlines()
+             if l.startswith("+") and not l.startswith("+++") and len(l) > 30]
+    assert not any(a in t for a in added), "gold/test patch line in the ticket"
+    # PREP + leak check on a throwaway repo: a newer commit on a branch and a stash must be gone afterwards
+    with tempfile.TemporaryDirectory() as tmp:
+        g = lambda *a: subprocess.run(["git", "-C", tmp + "/app", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+        Path(tmp, "app").mkdir()
+        g("init", "-q"); Path(tmp, "app", "a").write_text("1"); g("add", "a"); g("commit", "-qm", "base")
+        base = g("rev-parse", "HEAD")
+        g("checkout", "-qb", "fix"); Path(tmp, "app", "a").write_text("2"); g("commit", "-qam", "fix")
+        fix = g("rev-parse", "HEAD")
+        g("checkout", "-q", base); Path(tmp, "app", "junk").write_text("x")
+        leak = leak_cmd(base, fix).replace("cd /app", f"cd {tmp}/app")
+        assert subprocess.run(["bash", "-c", leak]).returncode != 0  # leak present before cleanup
+        assert subprocess.run(["bash", "-c", PREP.replace("cd /app", f"cd {tmp}/app")]).returncode == 0
+        assert subprocess.run(["bash", "-c", leak]).returncode == 0, "leak survived PREP"
+        assert "junk" in Path(tmp, "app", ".git", "info", "exclude").read_text()
+    print("pro self-check ok")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1:2]
+    if cmd == ["--check"]:
+        _check()
+    elif cmd == ["order"]:
+        order()
+    elif cmd == ["sanity"]:
+        sanity(int(sys.argv[2]))
+    elif cmd == ["run"]:
+        run_trial(int(sys.argv[2]), int(sys.argv[4]) if sys.argv[3:4] == ["--parallel"] else 2)
+    else:
+        sys.exit(__doc__)
