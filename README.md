@@ -15,10 +15,10 @@ Read it with these limits in mind:
 - Ambig-SWE is public. The models may have seen it.
 - 50 tasks is small. The score swings about ±14 points by chance.
 - The 61.6% baseline (Claude Sonnet 4 in OpenHands, Ambig-SWE Interaction setting) is not like for like. Different agent, reporter and model. Beating it does not isolate what AIE adds.
-- AIE asked 0 questions on the 50 tasks. On every task it judged the gaps safe to fill itself: 105 unknowns, all marked proceed. So this score does not test the ask loop.
+- AIE asked 0 questions on the 50 tasks. On every task it judged the gaps safe to fill itself: 105 unknowns, all marked proceed. So this score does not test the ask loop. A later check found that on 3 of the 9 failures AIE listed the question that mattered and guessed wrong: the ask threshold is too strict ([docs/QUESTIONS.md](docs/QUESTIONS.md)). Tuning it is the next fix.
 - The ask loop does work. [docs/evidence/d2_milestone_a.md](docs/evidence/d2_milestone_a.md) shows it on a synthetic ambiguous ticket. It asked two questions and used the answers. That test was not officially graded.
 - 13 of the 41 resolved patches are identical to the official fix. Most are 1–3 line fixes. Some may come from the planner model recalling public upstream fixes. We can't tell which, so the score is not adjusted.
-- AIE's own gate blocked 4 patches the grader accepted. A fix is planned.
+- AIE's own gate blocked 4 patches the grader accepted. Broad test runs that already failed before the change counted against it. Fixed in v0.2.0: they now give `needs_verification` (3 of the 4; see [docs/evidence/v32_rerun.md](docs/evidence/v32_rerun.md)). The published score is from `d4-freeze`, before that fix.
 - AIE said `merge_ready` on 7 tasks the grader rejected (44 merge_ready, 41 resolved). Review the branch before merging.
 - The scored set was not frozen before tuning in the usual sense. The task order was committed first, but the walk revealed the set. This differs from `docs/SPECS.md` section 7.
 - Ambig-SWE's authors say its missing information is harsher than in real tickets.
