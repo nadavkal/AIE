@@ -313,7 +313,7 @@ def _verify(d, state, plan):
             subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(vdir), "diff", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={commit_diff.resolve()}",
                             state["base_sha"], sha], check=True, capture_output=True)
             evidence = checks.run(vdir, plan["checks"], sha)
-            on_base = _base_checks(plan, evidence)
+            on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
             if on_base:
                 # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
                 # exist on base, or its check "fails on base" trivially. git runs before any check in this dir.
@@ -321,7 +321,12 @@ def _verify(d, state, plan):
                 bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
                 if test_patch:
                     workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
-                evidence += _tag_base(checks.run(bdir, on_base, state["base_sha"], base=True), plan, test_patch)
+                for e in checks.run(bdir, on_base, state["base_sha"], base=True):
+                    evidence.append({**e, "base_test_patch": bool(test_patch)})
+            reg = _regression_reruns(plan, evidence, commit_diff.read_text())
+            if reg:  # plain base, its own clone: checks.run never runs twice in one dir
+                rdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-reg-{n}"))
+                evidence += [{**e, "regression": True} for e in checks.run(rdir, reg, state["base_sha"], base=True)]
     (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
 
 
@@ -333,10 +338,14 @@ def _verify_bench(d, state, plan, patch) -> list[dict]:
     (adir / "touched.json").write_text(json.dumps([p for p, _ in _file_chunks(patch)]))
     (adir / "commit.diff").write_text(patch, errors="surrogateescape")
     evidence = checks.run_container(patch, plan["checks"], image)
-    on_base = _base_checks(plan, evidence)
+    on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
     if on_base:
         test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
-        evidence += _tag_base(checks.run_container(test_patch, on_base, image, base=True), plan, test_patch)
+        evidence += [{**e, "base_test_patch": bool(test_patch)}
+                     for e in checks.run_container(test_patch, on_base, image, base=True)]
+    reg = _regression_reruns(plan, evidence, patch)
+    if reg:
+        evidence += [{**e, "regression": True} for e in checks.run_container("", reg, image, base=True)]
     return evidence
 
 
@@ -352,17 +361,14 @@ def _bench_cleanup(d, state) -> None:
 COULD_NOT_RUN = (126, 127, None)
 
 
-def _base_checks(plan, evidence) -> list[dict]:
-    """Checks to run on base: every fails_on_base check, plus any other (regression) check that failed on the commit,
-    to learn whether it already failed before the change."""
+def _regression_reruns(plan, evidence, diff) -> list[dict]:
+    """Regression checks (no fails_on_base) that failed on the commit, to re-run on plain base: did they fail before?
+    Plain base, no test hunks: the patch's new tests fail there and would fake an old failure. A check naming a
+    file the patch creates is skipped: on base it fails for a missing file, which proves nothing."""
     failed = {e["cmd"] for e in evidence if not e["base"] and e["exit"] not in (0, *COULD_NOT_RUN)}
-    return [c for c in plan["checks"] if c.get("fails_on_base") or c["cmd"] in failed]
-
-
-def _tag_base(evidence, plan, test_patch) -> list[dict]:
-    bug = {c["cmd"] for c in plan["checks"] if c.get("fails_on_base")}
-    return [{**e, "base_test_patch": bool(test_patch), **({} if e["cmd"] in bug else {"regression": True})}
-            for e in evidence]
+    new = [p for p, c in _file_chunks(diff) if "\n--- /dev/null" in "\n" + c]
+    return [c for c in plan["checks"] if not c.get("fails_on_base") and c["cmd"] in failed
+            and not any(f in c["cmd"] for f in new)]
 
 
 def _old_failures(evidence) -> set[str]:

@@ -18,7 +18,7 @@ SET = "scored"
 
 
 def frozen() -> bool:
-    return subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", "d4-freeze", "--", "src/aie"]
+    return subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", "d4-freeze", "--", "src/aie", "prompts"]
                           ).returncode == 0
 
 
@@ -72,7 +72,7 @@ def _drop_image(iid):
 
 def _guard():
     if not frozen():
-        sys.exit("scored: src/aie differs from d4-freeze; refusing to run")
+        sys.exit("scored: src/aie or prompts differ from d4-freeze; refusing to run")
     if not docker_ok():  # a down daemon would error every gold grade and exclude tasks for good
         _stop("docker is not reachable")
 
