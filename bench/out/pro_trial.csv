@@ -1,0 +1,4 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_future-architect__vuls-78b52d6a7f480bd610b692de9bf0c86f57332f23,pro_trial,True,blocked,0,0.011986,0.815809,2199,,20261204-205505-ffa1,,41,,125ceba
+instance_protonmail__webclients-6dcf0d0b0f7965ad94be3f84971afeb437f25b02,pro_trial,True,paused:budget,0,0.012714,2.822258,2386,,20261204-205738-b6c2,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,125ceba
+instance_protonmail__webclients-8be4f6cb9380fcd2e67bcb18cef931ae0d4b869c,pro_trial,False,paused:operator,0,0.0,0.811935,507,agent,20261204-213310-d649,,, M yarn.lock,125ceba
