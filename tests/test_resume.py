@@ -397,3 +397,14 @@ def test_stop_kills_child_and_keeps_done(tmp_path, monkeypatch):
 
 def _read_all(d):
     return {p.name: p.read_text()[:500] for p in d.iterdir() if p.is_file()}
+
+
+def test_summary_lists_questions_and_answers(tmp_path, monkeypatch):
+    from aie import pipeline
+    d = make_ticket(tmp_path, monkeypatch)
+    pipeline._handback(d, ticket.load(d), {}, "merge_ready")
+    assert "## Questions and answers\n(none)" in (d / "summary.md").read_text()
+    (d / "questions.jsonl").write_text('{"n": 1, "to": "default", "text": "Name it x or y?"}\n')
+    (d / "answers.jsonl").write_text('{"n": 1, "text": "Call it y."}\n')
+    pipeline._handback(d, ticket.load(d), {}, "merge_ready")
+    assert "Q1: Name it x or y?\nA: Call it y." in (d / "summary.md").read_text()
