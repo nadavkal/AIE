@@ -1,0 +1,877 @@
+[
+ {
+  "instance_id": "matplotlib__matplotlib-24637",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Which group name to use for open_group ('annotationbbox' vs class name)?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on group name; hint says wrap AnnotationBbox in open_group/close_group"
+   },
+   {
+    "question": "Should the arrow patch be inside the group?",
+    "should_have_asked": false,
+    "full_issue_says": "hint says wrap the entire AnnotationBbox, so arrow is inside"
+   }
+  ]
+ },
+ {
+  "instance_id": "scikit-learn__scikit-learn-13779",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the named_estimators_ mismatch when estimators are None (voting.py:98-100) be fixed too?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should a None estimator be skipped or cause an error during the sample_weight check?",
+    "should_have_asked": false,
+    "full_issue_says": "issue says None estimators should be handled (skipped) in the sample_weight check"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-15814",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the fix normalize cur_model to its concrete model, or only change opts as the ticket's workaround suggests?",
+    "should_have_asked": false,
+    "full_issue_says": "hint suggests normalizing cur_model to concrete_model, same as agent"
+   },
+   {
+    "question": "Are new test models needed?",
+    "should_have_asked": false,
+    "full_issue_says": "hint's test uses existing Issue/ProxyTrackerUser models"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-16450",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should every known assumption be kept, or only finite?",
+    "should_have_asked": false,
+    "full_issue_says": "hint says other assumptions should be retained"
+   },
+   {
+    "question": "Could passing **s.assumptions0 together with positive=True raise a duplicate-keyword error?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-15128",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should combine() mutate the rhs query when bumping its prefix?",
+    "should_have_asked": false,
+    "full_issue_says": "hint: change rhs alias_prefix so it does not conflict; clone is consistent"
+   },
+   {
+    "question": "Is adding nullable FK fields to the BaseUser/Task test models safe?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Where should the non-commutativity note go in the docs?",
+    "should_have_asked": false,
+    "full_issue_says": "issue says to document OR non-commutativity; no location given"
+   }
+  ]
+ },
+ {
+  "instance_id": "scikit-learn__scikit-learn-14496",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the scaled min_samples be rounded or truncated to an int?",
+    "should_have_asked": true,
+    "full_issue_says": "hint suggests plain int(...) (truncate), not int(round(...)); results differ for some values"
+   },
+   {
+    "question": "Should cluster_optics_xi's scaling (lines 621-627) also be changed to int?",
+    "should_have_asked": false,
+    "full_issue_says": "hint explicitly asks to fix cluster_optics_xi too, matching the agent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-9698",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the no-class (module-level) branch of PyMethod.get_index_text also drop the parentheses when :property: is set?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; issue only concerns the property option's parens"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-16667",
+  "resolved": false,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should an overflowing input return the raw pseudo-ISO string or a fixed placeholder like '0-0-0'?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on return value; only asks to guard against OverflowError"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13343",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should a callable returning default_storage be emitted in deconstruct()?",
+    "should_have_asked": false,
+    "full_issue_says": "issue says always return a reference to the callable"
+   },
+   {
+    "question": "Should the runtime behavior (field.storage being the evaluated instance) change?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; issue only concerns deconstruct"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-15503",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should internal HasKey uses (KeyTransformIsNull, KeyTransformExact Oracle path) also treat the final numeric key as an object member?",
+    "should_have_asked": false,
+    "full_issue_says": "hint says not to use array paths for these lookups; no mention of internal uses"
+   },
+   {
+    "question": "Should an integer final key passed via KeyTransform/F() on the RHS (e.g. F('value__d__1')) be an array index?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Release note needed?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "pytest-dev__pytest-10356",
+  "resolved": false,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should marks be merged across the MRO (intended behavior) or is the current override behavior intended?",
+    "should_have_asked": false,
+    "full_issue_says": "Issue asks to merge marks across MRO, agrees."
+   },
+   {
+    "question": "Order of merged marks?",
+    "should_have_asked": true,
+    "full_issue_says": "Issue workaround puts the class own marks first, then MRO; agent chose own marks last; hints silent on order."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-16493",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should storage=default_storage passed directly (not as a callable) still be left out of deconstruct()?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent on direct default_storage; hints use _storage_callable when present."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-14493",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "With 0 passes, should the 'Max post-process passes exceeded' error be raised?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent on error; issue says 0 passes is intentional, hints want the crash fixed."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-11532",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the conversion happen when DNS_NAME caches the hostname (affecting both Message-ID and SMTP local_hostname) or only at the Message-ID call site?",
+    "should_have_asked": false,
+    "full_issue_says": "Hint patch encodes in CachedDnsName.get_fqdn, same single source."
+   },
+   {
+    "question": "Should the existing inline .encode('idna').decode('ascii') call sites be refactored to use the new helper?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13121",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should DurationValue be kept for backward compatibility instead of removed?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on DurationValue; only the duration-only annotation crash is described."
+   },
+   {
+    "question": "Should duration * number or duration / number also be supported on SQLite?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; only duration-only expressions covered."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13569",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Fix in the compiler (filter Random out of order_by group-by cols) or on the Random expression itself?",
+    "should_have_asked": false,
+    "full_issue_says": "Reporter patches get_group_by in compiler to skip Random; hints discuss the same area, no conflict with fixing at Random."
+   },
+   {
+    "question": "Exact expected counts for the regression test",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-7440",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should :term: references stay case-insensitive after terms are stored case-sensitively?",
+    "should_have_asked": false,
+    "full_issue_says": "Expected behavior: MySQL != mysql, so exact match; silent on :term: fallback."
+   },
+   {
+    "question": "Should a case-insensitive fallback match emit a warning?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-11211",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the fix be in UUIDField.get_prep_value or in GenericForeignKey.gfk_key (e.g. using to_python)?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; issue is about UUID pk with GFK prefetch."
+   },
+   {
+    "question": "Does the ticket's mention of a third-party library mean that library needs changes?",
+    "should_have_asked": false,
+    "full_issue_says": "Issue only links the third-party report as related context."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13933",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the default message change to include the value, or only add params?",
+    "should_have_asked": false,
+    "full_issue_says": "Issue wants the message to show the invalid value, same as ModelMultipleChoiceField wording."
+   },
+   {
+    "question": "Which value to show for model-instance inputs?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-7985",
+  "resolved": false,
+  "missed_info": "Hints say local-link checking could be optional/opt-in and absolute paths are hard; agent did not raise or settle opt-in vs always-on.",
+  "unknowns": [
+   {
+    "question": "Should relative local links resolve against the document's directory or against srcdir?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; example uses a relative local link."
+   },
+   {
+    "question": "Which URIs count as having a scheme (and so stay unchecked) rather than being local paths?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should local image references also be checked?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should linkcheck_ignore apply to local links?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; hints suggest optional feature but nothing on ignore patterns."
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-9320",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should exiting on Enter keep exit code 1 or use 0?",
+    "should_have_asked": false,
+    "full_issue_says": "Maintainer hint also says exit with status 1; consistent."
+   },
+   {
+    "question": "Should the initial 'Root path for the documentation' prompt also accept empty input?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-12143",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should other regex constructions in the codebase also be changed?",
+    "should_have_asked": false,
+    "full_issue_says": "Reporter says only the admin/options.py usage was found after a grep; no other sites spotted."
+   },
+   {
+    "question": "Should the PK name be escaped as well as the prefix?",
+    "should_have_asked": false,
+    "full_issue_says": "Says pk name is probably safe; fix is re.escape on prefix."
+   }
+  ]
+ },
+ {
+  "instance_id": "scikit-learn__scikit-learn-25232",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should fill_value be validated (for example numeric only) or accept any object?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should fill_value=np.nan be supported end to end (the current NaN-statistics logic would drop every column)?",
+    "should_have_asked": true,
+    "full_issue_says": "Reporter explicitly asks that np.nan be allowed as fill_value for tree-based estimators, so NaN must work."
+   },
+   {
+    "question": "What default and position should the new parameter have?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "scikit-learn__scikit-learn-25102",
+  "resolved": false,
+  "missed_info": "The issue proposes a `dtypes` argument on `_wrap_in_pandas_container` populated from the input dtypes; tests likely rely on that API.",
+  "unknowns": [
+   {
+    "question": "Name and shape of the new option (bool `preserve_dtypes` on set_output vs. a dtypes mapping or a global config key)?",
+    "should_have_asked": true,
+    "full_issue_says": "Proposes a `dtypes` argument on _wrap_in_pandas_container fed from the original input, not a bool preserve_dtypes."
+   },
+   {
+    "question": "Should _safe_set_output with both arguments None still raise for an estimator with transform but no set_output?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Which output columns get their dtype restored when names differ (e.g. verbose ColumnTransformer prefixes)?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; proposes casting output via astype with input dtypes."
+   }
+  ]
+ },
+ {
+  "instance_id": "astropy__astropy-14995",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "When only one operand has a mask, should the result be that mask (copied) rather than calling handle_mask?",
+    "should_have_asked": false,
+    "full_issue_says": "Reporter expects the existing mask copied to the output, matching the agent."
+   },
+   {
+    "question": "Changelog fragment number",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "astropy__astropy-14598",
+  "resolved": false,
+  "missed_info": "Maintainer hint reports a second bug: text after a quote pair separated by a space is lost and the trailing quote is dropped, needing an additional fix.",
+  "unknowns": [
+   {
+    "question": "Should the fix be in _split (stop unescaping per subcard) or in _parse_value (skip unescape for long cards)?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on fix location."
+   },
+   {
+    "question": "Does the commentary-keyword long-card path need the same change?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-15349",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Which convention is correct for m12: 2s(cd - ab) or the current 2s(cd + ab)?",
+    "should_have_asked": false,
+    "full_issue_says": "Reporter says one sin(x) should be negative, consistent with the antisymmetric fix."
+   },
+   {
+    "question": "Should the existing expected values in test_quaternion.py lines 98-105 be changed?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "matplotlib__matplotlib-25960",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "When wspace/hspace is None and there is no layout engine, should subfigures use 0 or the rcParams figure.subplot.wspace/hspace (0.2)?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on defaults; only links to the gridspec spacing code."
+   },
+   {
+    "question": "Should subfigures also pick up figure subplot margins (left/right/top/bottom) from the gridspec?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; issue is only about wspace/hspace."
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-10466",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should deduplicated locations keep first-seen order or be sorted?",
+    "should_have_asked": false,
+    "full_issue_says": "silent on ordering; only asks to remove duplicates."
+   },
+   {
+    "question": "Does the dedupe need to go in several places (e.g. babel or other builders), as the ticket suggests?",
+    "should_have_asked": false,
+    "full_issue_says": "Suggests dedupe may be needed elsewhere, but hints say the one in the gettext builder fixes output."
+   },
+   {
+    "question": "Should uuids be deduplicated too?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-9229",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "When an alias has a doc-comment, should 'alias of X' still be added after it?",
+    "should_have_asked": false,
+    "full_issue_says": "Reporter wants the docstring shown instead of 'alias of ...'."
+   },
+   {
+    "question": "Which test runner should be used?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Will adding new aliases to target/classes.py break existing tests?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13363",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should tzinfo be honored only when USE_TZ=True?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent on USE_TZ; only says tzinfo should be honored like other Trunc classes."
+   },
+   {
+    "question": "Which release notes file gets the change note?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13112",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the resolved-model branch also preserve app label case (not only the string branch)?",
+    "should_have_asked": false,
+    "full_issue_says": "Hint patch only changes the string branch (lowercases model name only); resolved-model branch not discussed."
+   },
+   {
+    "question": "Should ManyToManyField deconstruction change?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent; M2M not mentioned."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13820",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "What criterion should distinguish namespace packages from regular packages without __file__?",
+    "should_have_asked": false,
+    "full_issue_says": "Proposes isinstance(m.__path__, list) in addition to the __file__ check."
+   },
+   {
+    "question": "Should frozen environments get any further support (e.g. finding migrations via non-filesystem loaders beyond pkgutil.iter_modules)?",
+    "should_have_asked": false,
+    "full_issue_says": "Says no other frozen-environment features are proposed."
+   }
+  ]
+ },
+ {
+  "instance_id": "pytest-dev__pytest-7982",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should symlinked directories be followed (as before 6.1) or stay skipped behind an option?",
+    "should_have_asked": false,
+    "full_issue_says": "Says symlinks should be followed as before; remove follow_symlinks=False."
+   },
+   {
+    "question": "Should loop protection for recursive directory symlinks be added?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Changelog fragment issue number",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-23534",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should cls propagate through the non-string (tuple/list) branch of symbols()?",
+    "should_have_asked": false,
+    "full_issue_says": "Expects cls to apply when names are given as a nested tuple."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-16569",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "With can_delete_extra=False, should empty_form get a DELETE field or not?",
+    "should_have_asked": false,
+    "full_issue_says": "Expects no error; suggests index is not None check, so empty_form gets no DELETE field."
+   }
+  ]
+ },
+ {
+  "instance_id": "pylint-dev__pylint-4604",
+  "resolved": false,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the attribute itself (ABC in abc.ABC) also be recorded as a used name?",
+    "should_have_asked": false,
+    "full_issue_says": "Expects no unused-import for both abc and ABC used in type comments."
+   },
+   {
+    "question": "Add tests to the existing unused_import.py or a new functional file?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-15863",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should Decimal NaN/Infinity, or an invalid arg with a Decimal input, return str(Decimal) (e.g. 'NaN', '13.1031') instead of the current float-derived/repr text?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "scikit-learn__scikit-learn-25973",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Is this a bug or API misuse?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints first suggest docs-only, then later suggest check_cv to turn the iterable into a list; code fix agreed."
+   },
+   {
+    "question": "Should the fix materialize the iterable in fit (check_cv) or clone the splits some other way?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints suggest calling check_cv on self.cv, matching the agent's choice."
+   }
+  ]
+ },
+ {
+  "instance_id": "astropy__astropy-14182",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should header_rows also be supported when reading RST, or only when writing?",
+    "should_have_asked": false,
+    "full_issue_says": "silent; only requests header_rows support for writing."
+   },
+   {
+    "question": "What is the default when header_rows is omitted?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-12125",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should _serialize_path work out the real module of a nested deconstruct path, or is the bad 'import pkg.models.Outer' out of scope?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints agree: use __qualname__ for nested classes in migration serialization."
+   },
+   {
+    "question": "How should the module part be found when only the dotted string is available?",
+    "should_have_asked": false,
+    "full_issue_says": "Silent on how to resolve the module part."
+   },
+   {
+    "question": "Should model bases=(...) get a separate test?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints say TypeSerializer still used __name__ and should use qualname too; agent covered it."
+   },
+   {
+    "question": "Which test runner?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-13974",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should powers be distributed for symbolic/non-integer exponents too, or only integer exponents?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints say apply the exponent n to each tensor product argument, any n."
+   },
+   {
+    "question": "Should tensor_product_simp((TP*TP)**2) now distribute the outer power too, which would change the doctest at tensorproduct.py:378-379?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should expand(tensorproduct=True) also distribute powers?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints point only to tensor_product_simp, not expand."
+   },
+   {
+    "question": "With n_nc == 1, what should happen to non-Pow(TP) single factors?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-21930",
+  "resolved": false,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the fix wrap the operator string in braces inside _latex, or change LatexPrinter._print_Pow to brace any base containing '^'?",
+    "should_have_asked": false,
+    "full_issue_says": "Asks only for braces around b^\\dagger_{0} before the power; no scope statement."
+   },
+   {
+    "question": "Should Fd (CreateFermion) be fixed too, or only Bd?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sympy__sympy-12419",
+  "resolved": false,
+  "missed_info": "Expected result is symbolic n, and the hints say Identity._entry should return KroneckerDelta(i, j); agent only planned to verify with n=3.",
+  "unknowns": [
+   {
+    "question": "Should the regression test assert that the symbolic sum equals n, or check a substituted value?",
+    "should_have_asked": true,
+    "full_issue_says": "Issue says the total sum is expected to be n (symbolic), not a substituted value."
+   },
+   {
+    "question": "Where should Eq and KroneckerDelta be imported to avoid circular imports?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-10999",
+  "resolved": false,
+  "missed_info": "Maintainers say a leading minus should negate the whole duration and minus signs after colons are invalid, so the fix is more than the lookahead regex change.",
+  "unknowns": [
+   {
+    "question": "Should the fix be exactly the ticket's suggested regex change (adding -? to the hours lookahead) rather than a broader rework of sign handling?",
+    "should_have_asked": true,
+    "full_issue_says": "Hints say sign handling should be reworked: leading '-' negates the entire value, signs after colons are invalid, so the ticket regex alone is not the intended fix."
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-13449",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Fix at the Window level (outer cast) or just tell users to pass output_field=FloatField()?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints agree: fix in Window via SQLite cast handling."
+   },
+   {
+    "question": "Should the result still be Decimal rather than float?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints keep the Window output as DecimalField; only inner source overridden."
+   }
+  ]
+ },
+ {
+  "instance_id": "matplotlib__matplotlib-22865",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the extension-boundary edges respect axis inversion?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Should the tip or outer edges of the extension triangles also get dividers?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "django__django-11848",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Is exactly 50 years in the future read as future or past?",
+    "should_have_asked": false,
+    "full_issue_says": "Issue says 'more than 50 years in the future' goes to the past, agreeing with strict >50."
+   },
+   {
+    "question": "Should a padded asctime year like '0037' also go through the new rule?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   }
+  ]
+ },
+ {
+  "instance_id": "sphinx-doc__sphinx-8265",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should subscript slices like Tuple[int, int] stay without parentheses?",
+    "should_have_asked": false,
+    "full_issue_says": "silent"
+   },
+   {
+    "question": "Which code path does the ticket mean (signatures unparsed from AST rather than repr of runtime objects)?",
+    "should_have_asked": false,
+    "full_issue_says": "Hints only link to related issue 7498; silent on code path."
+   }
+  ]
+ },
+ {
+  "instance_id": "matplotlib__matplotlib-22719",
+  "resolved": true,
+  "missed_info": "none",
+  "unknowns": [
+   {
+    "question": "Should the fix go in units._is_natively_supported (treat empty as native) or in StrCategoryConverter.convert?",
+    "should_have_asked": false,
+    "full_issue_says": "Hint patch guards in category.py convert, same place as the agent."
+   },
+   {
+    "question": "Should empty input still update the UnitData mapping?",
+    "should_have_asked": false,
+    "full_issue_says": "Hint patch also guards the info log in UnitData.update for empty data; mapping behavior is unchanged."
+   }
+  ]
+ }
+]
