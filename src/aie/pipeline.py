@@ -313,7 +313,7 @@ def _verify(d, state, plan):
             subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(vdir), "diff", "--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", f"--output={commit_diff.resolve()}",
                             state["base_sha"], sha], check=True, capture_output=True)
             evidence = checks.run(vdir, plan["checks"], sha)
-            on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
+            on_base = _base_checks(plan, evidence)
             if on_base:
                 # base gets the patch's test hunks (not source), like SWE-bench: a test file the coder added must
                 # exist on base, or its check "fails on base" trivially. git runs before any check in this dir.
@@ -321,8 +321,7 @@ def _verify(d, state, plan):
                 bdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-{n}"))
                 if test_patch:
                     workspace._git("-C", str(bdir), "apply", "--whitespace=nowarn", "-", input=test_patch)
-                for e in checks.run(bdir, on_base, state["base_sha"], base=True):
-                    evidence.append({**e, "base_test_patch": bool(test_patch)})
+                evidence += _tag_base(checks.run(bdir, on_base, state["base_sha"], base=True), plan, test_patch)
     (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
 
 
@@ -334,11 +333,10 @@ def _verify_bench(d, state, plan, patch) -> list[dict]:
     (adir / "touched.json").write_text(json.dumps([p for p, _ in _file_chunks(patch)]))
     (adir / "commit.diff").write_text(patch, errors="surrogateescape")
     evidence = checks.run_container(patch, plan["checks"], image)
-    on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
+    on_base = _base_checks(plan, evidence)
     if on_base:
         test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
-        evidence += [{**e, "base_test_patch": bool(test_patch)}
-                     for e in checks.run_container(test_patch, on_base, image, base=True)]
+        evidence += _tag_base(checks.run_container(test_patch, on_base, image, base=True), plan, test_patch)
     return evidence
 
 
@@ -352,6 +350,24 @@ def _bench_cleanup(d, state) -> None:
 
 
 COULD_NOT_RUN = (126, 127, None)
+
+
+def _base_checks(plan, evidence) -> list[dict]:
+    """Checks to run on base: every fails_on_base check, plus any other (regression) check that failed on the commit,
+    to learn whether it already failed before the change."""
+    failed = {e["cmd"] for e in evidence if not e["base"] and e["exit"] not in (0, *COULD_NOT_RUN)}
+    return [c for c in plan["checks"] if c.get("fails_on_base") or c["cmd"] in failed]
+
+
+def _tag_base(evidence, plan, test_patch) -> list[dict]:
+    bug = {c["cmd"] for c in plan["checks"] if c.get("fails_on_base")}
+    return [{**e, "base_test_patch": bool(test_patch), **({} if e["cmd"] in bug else {"regression": True})}
+            for e in evidence]
+
+
+def _old_failures(evidence) -> set[str]:
+    """Regression checks that failed on base too: the failure predates the change, so it can't be pinned on it."""
+    return {e["cmd"] for e in evidence if e["base"] and e.get("regression") and e["exit"] not in (0, *COULD_NOT_RUN)}
 
 
 def _needs_review(evidence, touched, plan) -> bool:
@@ -370,10 +386,13 @@ def _outcome(evidence, plan) -> str:
 def _final(evidence, review, plan) -> str:
     if _outcome(evidence, plan) == "merge_ready" and review.get("verdict") != "fail":
         return "merge_ready"
+    old = _old_failures(evidence)
     hard = (review.get("verdict") == "fail"
-            or any(e["exit"] not in (0, *COULD_NOT_RUN) for e in evidence if not e["base"])
-            or any(e["exit"] == 0 for e in evidence if e["base"]))  # passed on base: proves nothing
-    return "needs_verification" if not hard and any(e["exit"] in COULD_NOT_RUN for e in evidence) else "blocked"
+            or any(e["exit"] not in (0, *COULD_NOT_RUN) for e in evidence if not e["base"] and e["cmd"] not in old)
+            # a bug check passing on base proves nothing; a regression check passing on base means the change broke it
+            or any(e["exit"] == 0 for e in evidence if e["base"]))
+    unproven = old or any(e["exit"] in COULD_NOT_RUN for e in evidence)
+    return "needs_verification" if not hard and unproven else "blocked"
 
 
 def _review_due(d, state, plan) -> bool:
@@ -396,8 +415,10 @@ def _code_review(d, state, cfg, plan):
 
 
 def _feedback(evidence, review) -> str:
-    out = [f"Check `{e['cmd']}`{' on base' if e['base'] else ''} exited {e['exit']}:\n```\n{e['tail'][-1500:]}\n```"
-           for e in evidence if (e["exit"] != 0) != e["base"] or e["exit"] is None]
+    old = _old_failures(evidence)
+    out = [f"Check `{e['cmd']}`{' on base' if e['base'] else ''} exited {e['exit']}"
+           f"{' (it failed before your change too)' if e['cmd'] in old and e['base'] else ''}:\n```\n{e['tail'][-1500:]}\n```"
+           for e in evidence if (e["exit"] != 0) != e["base"] or e["exit"] is None or (e["base"] and e["cmd"] in old)]
     out += [f"Reviewer gap: {g}" for g in review.get("gaps") or []]
     return "\n\n".join(out) or "The last attempt did not pass verification."
 
@@ -414,7 +435,8 @@ def _handback(d, state, plan, outcome, note=""):
     if plan.get("risk"):
         calls.append(f"- Plan risk: {plan['risk']}")
     calls += [f"- Code review gap: {g}" for g in review.get("gaps") or []]
-    rows = [f"- `{e['cmd']}`{' (base' + (', test hunks applied' if e.get('base_test_patch') else '') + ')' if e['base'] else ''}"
+    calls += [f"- `{c}` failed before and after the change; not proven clean" for c in sorted(_old_failures(evidence))]
+    rows = [f"- `{e['cmd']}`{' (base' + (', regression' if e.get('regression') else '') + (', test hunks applied' if e.get('base_test_patch') else '') + ')' if e['base'] else ''}"
             f": exit {e['exit']}" for e in evidence]
     secs = (datetime.now(timezone.utc) - datetime.fromisoformat(state["started_at"])).total_seconds()
     text = "\n".join([
