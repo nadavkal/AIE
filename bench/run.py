@@ -300,5 +300,8 @@ if __name__ == "__main__":
     ap.add_argument("--set", default="tune")
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--parallel", type=int, default=2)
+    ap.add_argument("--out", type=Path, help="results file (default bench/out/results.csv)")
     a = ap.parse_args()
-    main(a.ids or json.loads((OUT / "sets.json").read_text())[a.set], a.set, a.parallel)
+    RESULTS = a.out or RESULTS  # re-runs of new code must not touch the published results.csv
+    ids = a.ids or json.loads((OUT / "sets.json").read_text())[a.set]
+    main(ids, a.set, a.parallel)
