@@ -1,6 +1,6 @@
 # Why AIE asked 0 questions on 50 tasks
 
-**Verdict: the ask threshold is too strict. Tune it next.** On 3 of the 9 failures, AIE wrote down the exact question that mattered, answered it itself, and got it wrong. A question to the simulated reporter would likely have fixed those.
+**Verdict: the ask threshold is too strict. Tune it next.** (Done in v0.3.0: [evidence/v33_ask.md](evidence/v33_ask.md).) On 3 of the 9 failures, AIE wrote down the exact question that mattered, answered it itself, and got it wrong. A question to the simulated reporter would likely have fixed those.
 
 ## Method
 - `python -m bench.questions OUT.json` dumps, for each of the 50 scored tasks, three things side by side:
