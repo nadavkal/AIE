@@ -451,6 +451,7 @@ def _handback(d, state, plan, outcome, note=""):
         "## What changed", _diffstat(patch), "",
         "## Checks", "\n".join(rows) or "- (none ran)", "",
         f"Code review: {review.get('verdict', 'not run')}", "",
+        "## Questions and answers", _answers(d), "",
         "## Open judgment calls", "\n".join(calls) or "- (none)", "",
         f"## Time and cost\n- Elapsed: {secs / 60:.1f} min",
         f"- DeepSeek ${c['deepseek_usd']:.4f}, Claude ${c['claude_usd']:.4f}, total ${c['total_usd']:.4f}", ""])
