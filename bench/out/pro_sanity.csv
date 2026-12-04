@@ -1,0 +1,12 @@
+instance_id,language,gold_resolved,empty_resolved,leak,claude,error
+instance_future-architect__vuls-78b52d6a7f480bd610b692de9bf0c86f57332f23,go,True,False,,,
+instance_protonmail__webclients-6dcf0d0b0f7965ad94be3f84971afeb437f25b02,js,True,False,,,
+instance_protonmail__webclients-8be4f6cb9380fcd2e67bcb18cef931ae0d4b869c,js,True,False,,"exit 133: rosetta error: failed to open elf at /lib64/ld-linux-x86-64.so.2
+ ",
+instance_ansible__ansible-e40889e7112ae00a21a2c74312b330e67a766cc0-v1055803c3a812189a1133297f7f5468579283f86,python,True,False,,,
+instance_future-architect__vuls-be7b9114cc9545e68fb0ee7bc63d7ec53d1a00ad,go,True,False,,,
+instance_flipt-io__flipt-af7a0be46d15f0b63f16a868d13f3b48a838e7ce,go,True,False,,,
+instance_element-hq__element-web-ca8b1b04effb4fec0e1dd3de8e3198eeb364d50e-vnan,js,True,False,,,
+instance_future-architect__vuls-5af1a227339e46c7abf3f2815e4c636a0c01098e,go,True,False,,,
+instance_ansible__ansible-748f534312f2073a25a87871f5bd05882891b8c4-v0f01c69f1e2528b935359cfe578530722bca2c59,python,True,False,,,
+instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86,python,True,False,,,

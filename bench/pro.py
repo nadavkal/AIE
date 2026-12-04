@@ -32,7 +32,7 @@ PREP = r"""set -e
 cd /app
 git status --porcelain --untracked-files=normal | sed -n 's/^?? //p' >> .git/info/exclude
 git checkout -q --detach HEAD
-git for-each-ref --format='%(refname)' | while read -r r; do git update-ref -d "$r"; done
+git for-each-ref --format='%(refname)' | while read -r r; do git update-ref --no-deref -d "$r"; done
 git stash clear 2>/dev/null || true
 rm -rf .git/hooks .git/logs .git/FETCH_HEAD .git/ORIG_HEAD .git/MERGE_HEAD .git/refs/original
 printf '[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n' > .git/config
@@ -242,6 +242,7 @@ def _check():
         g("checkout", "-qb", "fix"); Path(tmp, "app", "a").write_text("2"); g("commit", "-qam", "fix")
         fix = g("rev-parse", "HEAD")
         g("checkout", "-q", base); Path(tmp, "app", "junk").write_text("x")
+        g("symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/fix")  # a symref whose target goes first
         leak = leak_cmd(base, fix).replace("cd /app", f"cd {tmp}/app")
         assert subprocess.run(["bash", "-c", leak]).returncode != 0  # leak present before cleanup
         assert subprocess.run(["bash", "-c", PREP.replace("cd /app", f"cd {tmp}/app")]).returncode == 0
