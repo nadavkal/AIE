@@ -21,7 +21,7 @@ VENV_PY = HERE / "vendor" / ".venv" / "bin" / "python"
 HF_REV = "2d52cb3df914a3fcf80c7f66738b3a88ae37fc50"
 SEED = 20261204
 ORDER, SANITY = OUT / "pro_order.json", OUT / "pro_sanity.csv"
-COST_STOP = 1.0  # operator rule: stop the trial when the average cost per task passes $1
+COST_STOP = 1.0  # operator rule: stop the trial when the average real spend (DeepSeek) per task passes $1
 BUDGET = 2.0  # per ticket; AIE's local default
 
 # One-time cleanup of /app in a fresh container: v1 images ship the full upstream history, including the fixing
@@ -133,7 +133,7 @@ def make_ticket(iid):
     assert st["base_sha"] == task(iid)["base_commit"], st["base_sha"]
     st["ask_rounds"] = 2  # operator ruling: no questions on Pro (no reporter; other agents can't ask either)
     st["bench"] = {"instance_id": iid, "image": image_name(iid), "workdir": "/app", "setup": "", "path": None,
-                   "prep": PREP, "claude_bin": str(claude_bin(iid))}
+                   "prep": PREP, "claude_bin": str(claude_bin(iid)), "check_network": True}
     ticket.save(d, st)
     (d / "review_gaps.json").write_text(json.dumps([pipeline.NO_MORE_ASKS]))
     return d
@@ -210,7 +210,8 @@ def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
         if row.get("failure_category") in run.RERUN:
             row = run.run_task(i, "pro_trial", rerun_of=row.get("ticket") or "(no ticket)")
         with lock:
-            costs.append(float(row.get("deepseek_usd") or 0) + float(row.get("claude_usd") or 0))
+            costs.append(float(row.get("deepseek_usd") or 0))  # Claude runs on the operator's login: reported, capped
+                                                                # per ticket by the budget, not counted here
             if sum(costs) / len(costs) > COST_STOP:
                 stop.set()
         print(row, flush=True)

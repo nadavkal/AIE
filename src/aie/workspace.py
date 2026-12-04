@@ -145,6 +145,9 @@ TESTBED_PATH = "/opt/miniconda3/envs/testbed/bin:/usr/local/sbin:/usr/local/bin:
 # every process but PID 1 (sleep infinity, so no --init) and this shell: a coder left by a killed runner or past its
 # timeout. shortcut: sleep never reaps, killed processes stay as zombies; harmless for a per-ticket container
 KILL_ALL = 'for p in /proc/[0-9]*; do p=${p#/proc/}; [ "$p" = 1 ] || [ "$p" = $$ ] || kill -9 $p 2>/dev/null; done; true'
+OFFLINE_NET = "aie-offline"  # internal Docker network: no route out, no outside DNS
+RELAY_IMAGE = "python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+RELAY_PORT = 8080
 PATCH_JUNK = (".pytest_cache", "**/__pycache__", "*.egg-info")
 
 
@@ -157,7 +160,8 @@ def coder_container(name: str, image: str, claude_bin: Path, prep: str = "") -> 
     attempts. Created if absent, restarted if stopped. `prep` runs once, on creation (e.g. strip git history)."""
     running = _docker("inspect", "-f", "{{.State.Running}}", name)
     if running.returncode != 0:
-        _docker("run", "-d", "--platform", "linux/amd64", "--name", name,
+        offline_net()
+        _docker("run", "-d", "--platform", "linux/amd64", "--name", name, "--network", OFFLINE_NET,
                 "-v", f"{Path(claude_bin).resolve()}:/usr/local/bin/claude:ro", "--entrypoint", "sleep", image,
                 "infinity", check=True)
         if prep:
@@ -165,6 +169,26 @@ def coder_container(name: str, image: str, claude_bin: Path, prep: str = "") -> 
     elif running.stdout.strip() != "true":
         _docker("start", name, check=True)
     return name
+
+
+def offline_net() -> None:
+    if _docker("network", "inspect", OFFLINE_NET).returncode != 0:
+        _docker("network", "create", "--internal", OFFLINE_NET, check=True)
+
+
+def start_relay(name: str, proxy_port: int) -> str:
+    """The offline coder's only way out: a relay on OFFLINE_NET + the default bridge that forwards to the host proxy
+    (Docker Desktop maps host.docker.internal to the 127.0.0.1 bind). Returns the base URL the coder uses."""
+    offline_net()
+    _docker("rm", "-f", name)
+    _docker("run", "-d", "--rm", "--name", name, "-v", f"{Path(__file__).parent / 'relay.py'}:/relay.py:ro",
+            RELAY_IMAGE, "python", "/relay.py", str(RELAY_PORT), "host.docker.internal", str(proxy_port), check=True)
+    _docker("network", "connect", OFFLINE_NET, name, check=True)
+    return f"http://{name}:{RELAY_PORT}"
+
+
+def stop_relay(name: str) -> None:
+    _docker("rm", "-f", name)
 
 
 def rm_container(name: str, transcript: Path | None = None) -> None:

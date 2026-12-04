@@ -259,18 +259,21 @@ def _implement(d, state, cfg, plan) -> str | None:
         coder_args = dict(model=cfg["roles"]["coder"]["model"], max_turns=lim["coder_max_turns"],
                           timeout_s=lim["coder_max_minutes"] * 60)
         try:
-            if bench:  # Docker Desktop forwards host.docker.internal to the 127.0.0.1 bind (probed)
+            if bench:  # offline coder: it reaches only its relay, which forwards to this proxy (DESIGN section 5)
                 b = state["bench"]
+                relay = workspace.start_relay(_relay(state), srv.server_address[1])
                 result = workspace.run_coder_container(
                     _container(state), image=b["image"], claude_bin=Path(b["claude_bin"]), prompt=prompt,
-                    dummy=dummy, proxy_url=f"http://host.docker.internal:{srv.server_address[1]}", **coder_args,
-                    **{k: v for k, v in _layout(state).items() if k != "setup"})
+                    dummy=dummy, proxy_url=relay, **coder_args,
+                    **{k: v for k, v in _layout(state).items() if k in ("workdir", "path", "prep")})
             else:
                 result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
                                              **coder_args)
         except (roles.RoleError, roles.AuthPaused) as e:  # turn/time cap is an attempt limit: verify what it left
             err, result = e, {**(e.result or {}), "is_error": True, "aie_error": str(e)}
     finally:
+        if bench:
+            workspace.stop_relay(_relay(state))
         srv.shutdown()
         srv.server_close()
     (adir / "coder.json").write_text(json.dumps(result, indent=2))
@@ -341,7 +344,8 @@ def _verify_bench(d, state, plan, patch) -> list[dict]:
     # shortcut: git binary hunks have no ---/+++ lines, so binary files are missing from touched (and base hunks)
     (adir / "touched.json").write_text(json.dumps([p for p, _ in _file_chunks(patch)]))
     (adir / "commit.diff").write_text(patch, errors="surrogateescape")
-    lay = {k: _layout(state)[k] for k in ("workdir", "setup")}
+    lay = {"workdir": _layout(state)["workdir"], "setup": _layout(state)["setup"],
+           "network": _layout(state)["check_network"]}
     evidence = checks.run_container(patch, plan["checks"], image, **lay)
     on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
     if on_base:
@@ -358,7 +362,12 @@ def _layout(state) -> dict:
     """The task image's layout. Defaults: SWE-bench (repo in /testbed, conda env testbed)."""
     b = state.get("bench") or {}
     return {"workdir": b.get("workdir", "/testbed"), "setup": b.get("setup", checks.CONDA),
-            "path": b.get("path", workspace.TESTBED_PATH), "prep": b.get("prep", "")}
+            "path": b.get("path", workspace.TESTBED_PATH), "prep": b.get("prep", ""),
+            "check_network": bool(b.get("check_network"))}  # Pro: tests may fetch deps, like the official grader
+
+
+def _relay(state) -> str:
+    return f"aie-relay-{state['id']}"
 
 
 def _container(state) -> str:
@@ -368,6 +377,7 @@ def _container(state) -> str:
 def _bench_cleanup(d, state) -> None:
     if state.get("mode") == "bench":
         workspace.rm_container(_container(state), d / "coder_transcript")
+        workspace.stop_relay(_relay(state))
 
 
 COULD_NOT_RUN = (126, 127, None)
