@@ -1,0 +1,7 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+django__django-16819,tune2,True,merge_ready,0,0.001122,0.437607,268,,20261204-172401-488a,,0,,e0af261
+django__django-14034,tune2,True,merge_ready,1,0.001846,0.415062,233,,20261204-172817-66ea,,0,,e0af261
+django__django-16560,tune2,True,blocked,2,0.010724,0.55939,587,,20261204-172400-73e6,,0,,e0af261
+sphinx-doc__sphinx-9461,tune2,True,merge_ready,1,0.007446,0.59007,498,,20261204-173208-d7e8,,0,,e0af261
+scikit-learn__scikit-learn-26194,tune2,True,blocked,1,0.003372,0.793797,445,,20261204-173358-3c54,,0,,e0af261
+sympy__sympy-18698,tune2,True,merge_ready,1,0.004456,0.718853,436,,20261204-174037-85af,,0,,e0af261
