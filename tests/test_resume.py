@@ -143,6 +143,10 @@ def test_patch_split_and_test_files():
     assert "".join(c[1] for c in chunks) == p
     assert all(map(pipeline._is_test, ["tests/test_y.py", "pkg/tests/h.py", "a/conftest.py", "m_test.py", "test_m.py"]))
     assert not any(map(pipeline._is_test, ["src/x.py", "testing.py", "test_m.txt"]))
+    # Pro: Go and JS/TS test files must reach base too
+    assert all(map(pipeline._is_test, ["contrib/parser/v2/parser_test.go", "test/a/Body-test.tsx",
+                                        "pkg/dropdown/Dropdown.test.tsx", "src/__tests__/x.js", "a/b.spec.ts"]))
+    assert not any(map(pipeline._is_test, ["pkg/testutil.go", "src/latest.ts", "src/contest.tsx", "go_test.txt"]))
     git = ("diff --git a/conftest.py b/conftest.py\nnew file mode 100644\nindex 0000000..1\n--- /dev/null\n"
            "+++ b/conftest.py\n@@ -0,0 +1 @@\n+c\ndiff --git a/src/x.py b/src/x.py\nindex 1..2 100644\n"
            "--- a/src/x.py\n+++ b/src/x.py\n@@ -1 +1 @@\n-a\n+b\n")

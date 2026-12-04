@@ -1,0 +1,11 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_protonmail__webclients-6dcf0d0b0f7965ad94be3f84971afeb437f25b02,pro_trial,True,paused:budget,0,0.005052,2.238281,775,,20261204-231218-e45f,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,b39b60d
+instance_future-architect__vuls-78b52d6a7f480bd610b692de9bf0c86f57332f23,pro_trial,False,blocked,0,0.018156,0.828469,984,agent,20261204-231040-f8a4,,101,,b39b60d
+instance_ansible__ansible-e40889e7112ae00a21a2c74312b330e67a766cc0-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,False,paused:operator,0,0.0,0.993015,264,agent,20261204-232657-d622,,,,b39b60d
+instance_future-architect__vuls-be7b9114cc9545e68fb0ee7bc63d7ec53d1a00ad,pro_trial,True,blocked,0,0.004059,0.254661,878,,20261204-233133-ca06,,4,,b39b60d
+instance_flipt-io__flipt-af7a0be46d15f0b63f16a868d13f3b48a838e7ce,pro_trial,False,blocked,0,0.004747,0.542301,1380,agent,20261204-234545-ffa4,,0,,b39b60d
+instance_element-hq__element-web-ca8b1b04effb4fec0e1dd3de8e3198eeb364d50e-vnan,pro_trial,True,blocked,0,0.00511,0.322237,833,,20261205-000936-574a,,0,,b39b60d
+instance_protonmail__webclients-8be4f6cb9380fcd2e67bcb18cef931ae0d4b869c,pro_trial,True,blocked,0,0.018149,1.403005,3682,,20261204-232453-07c3,,0, M yarn.lock,b39b60d
+instance_ansible__ansible-748f534312f2073a25a87871f5bd05882891b8c4-v0f01c69f1e2528b935359cfe578530722bca2c59,pro_trial,False,paused:operator,0,0.0,0.716544,226,agent,20261205-002500-8416,,,,b39b60d
+instance_future-architect__vuls-5af1a227339e46c7abf3f2815e4c636a0c01098e,pro_trial,False,paused:operator,0,0.0,0.77504,505,agent,20261205-002307-860b,,,,b39b60d
+instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,True,merge_ready,0,0.003802,0.298808,303,,20261205-002936-9be0,,0,,b39b60d

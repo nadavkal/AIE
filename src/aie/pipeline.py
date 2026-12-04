@@ -140,8 +140,11 @@ def _file_chunks(patch: str) -> list[tuple[str, str]]:
 
 def _is_test(path: str) -> bool:
     p = Path(path)
-    return ("tests" in p.parts[:-1] or p.name == "conftest.py"
-            or (p.suffix == ".py" and (p.name.startswith("test_") or p.stem.endswith("_test"))))
+    js = p.suffix in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+    return (bool({"tests", "test", "__tests__"} & set(p.parts[:-1])) or p.name == "conftest.py"
+            or (p.suffix == ".py" and (p.name.startswith("test_") or p.stem.endswith("_test")))
+            or p.name.endswith("_test.go")
+            or (js and any(t in p.stem for t in (".test", ".spec", "-test", "-spec"))))
 
 
 def _diffstat(patch: str) -> str:
