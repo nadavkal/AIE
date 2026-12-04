@@ -68,6 +68,14 @@ def image_name(iid):
     return f"jefzda/sweap-images:{task(iid)['dockerhub_tag']}"
 
 
+def claude_bin(iid) -> Path:
+    """The glibc claude build, or the musl one for Alpine-based images (bench.claude_bin --musl installs it)."""
+    from .claude_bin import DEST, DEST_MUSL
+    musl = _docker("run", "--rm", "--network", "none", "--platform", "linux/amd64", "--entrypoint", "sh",
+                   image_name(iid), "-c", "test -e /lib/ld-musl-x86_64.so.1").returncode == 0
+    return DEST_MUSL if musl else DEST
+
+
 def ticket_text(r):
     unq = lambda s: json.loads(s) if s.startswith('"') else s  # some fields are JSON-quoted strings
     return (f"{unq(r['problem_statement']).strip()}\n\n## Requirements\n{unq(r['requirements']).strip()}\n\n"
@@ -125,7 +133,7 @@ def make_ticket(iid):
     assert st["base_sha"] == task(iid)["base_commit"], st["base_sha"]
     st["ask_rounds"] = 2  # operator ruling: no questions on Pro (no reporter; other agents can't ask either)
     st["bench"] = {"instance_id": iid, "image": image_name(iid), "workdir": "/app", "setup": "", "path": None,
-                   "prep": PREP, "claude_bin": str(Path.home() / ".aie" / "bin" / "claude-linux-x64")}
+                   "prep": PREP, "claude_bin": str(claude_bin(iid))}
     ticket.save(d, st)
     (d / "review_gaps.json").write_text(json.dumps([pipeline.NO_MORE_ASKS]))
     return d
@@ -170,14 +178,13 @@ def _ids(n):
 
 def sanity(n):
     """$0 model spend: gold patch resolves, empty patch does not, history is clean, claude starts in the image."""
-    claude = Path.home() / ".aie" / "bin" / "claude-linux-x64"
     with SANITY.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["instance_id", "language", "gold_resolved", "empty_resolved", "leak", "claude", "error"])
         for i in _ids(n):
             r = task(i)
             _docker("pull", "-q", "--platform", "linux/amd64", image_name(i))
-            chk = clean_git(i, claude_bin=claude)
+            chk = clean_git(i, claude_bin=claude_bin(i))
             g = grade({i: r["patch"]}, f"gold-{i[-20:]}")[i]
             e = grade({i: ""}, f"empty-{i[-20:]}")[i]
             w.writerow([i, r["repo_language"], g["resolved"], e["resolved"], chk["leak"], chk["claude"],
