@@ -39,7 +39,7 @@ No API keys. Claude roles use your Claude Code login. DeepSeek goes through 9Rou
 ```sh
 git clone <repo-url> && cd aie-oss
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e .    # editable: AIE reads prompts/ from this checkout
+pip install .
 ```
 
 Store your 9Router client key in the macOS Keychain. The command prompts for the key:
