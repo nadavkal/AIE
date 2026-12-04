@@ -27,6 +27,7 @@ GATEWAY_WAIT_S, GATEWAY_WAITS = 5 * 60, 6
 GATEWAY = "model gateway unreachable"  # pipeline.GATEWAY
 # coder 20 min x 2 attempts, plus planner, reviews and emulated checks; past this the invocation is stuck
 PIPELINE_CAP_S = 60 * 60
+WORKDIR = "/testbed"  # the task image's repo dir (bench.pro swaps it)
 RERUN = ("harness", "auth", "grader")  # scoring ruling: re-run once, never scored as failures on the first try
 NET = ("github.com", "pip download", "git fetch", "git clone", "curl ", "wget ")
 LOCK = threading.Lock()  # results.csv writes and the image cap
@@ -66,8 +67,8 @@ def _free_image(iid):
 
 
 def _dirty_testbed(iid) -> str:
-    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64", image_name(iid),
-                        "git", "-C", "/testbed", "status", "--porcelain"], capture_output=True, text=True)
+    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64", "--entrypoint", "git",
+                        image_name(iid), "-C", WORKDIR, "status", "--porcelain"], capture_output=True, text=True)
     return "; ".join(l for l in r.stdout.split("\n") if l)[:300] if r.returncode == 0 else f"error: {r.stderr[:100]}"
 
 

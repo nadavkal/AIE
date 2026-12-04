@@ -263,7 +263,8 @@ def _implement(d, state, cfg, plan) -> str | None:
                 b = state["bench"]
                 result = workspace.run_coder_container(
                     _container(state), image=b["image"], claude_bin=Path(b["claude_bin"]), prompt=prompt,
-                    dummy=dummy, proxy_url=f"http://host.docker.internal:{srv.server_address[1]}", **coder_args)
+                    dummy=dummy, proxy_url=f"http://host.docker.internal:{srv.server_address[1]}", **coder_args,
+                    **{k: v for k, v in _layout(state).items() if k != "setup"})
             else:
                 result = workspace.run_coder(cdir, prompt, f"http://127.0.0.1:{srv.server_address[1]}", dummy,
                                              **coder_args)
@@ -279,7 +280,7 @@ def _implement(d, state, cfg, plan) -> str | None:
     if isinstance(err, roles.AuthPaused):
         raise err
     try:
-        patch = (workspace.container_patch(_container(state), state["bench"]["image"]) if bench
+        patch = (workspace.container_patch(_container(state), state["bench"]["image"], _layout(state)["workdir"]) if bench
                  else workspace.extract_patch(snap, cdir))
     except ValueError as e:
         return f"coder dir refused: {e}"
@@ -340,16 +341,24 @@ def _verify_bench(d, state, plan, patch) -> list[dict]:
     # shortcut: git binary hunks have no ---/+++ lines, so binary files are missing from touched (and base hunks)
     (adir / "touched.json").write_text(json.dumps([p for p, _ in _file_chunks(patch)]))
     (adir / "commit.diff").write_text(patch, errors="surrogateescape")
-    evidence = checks.run_container(patch, plan["checks"], image)
+    lay = {k: _layout(state)[k] for k in ("workdir", "setup")}
+    evidence = checks.run_container(patch, plan["checks"], image, **lay)
     on_base = [c for c in plan["checks"] if c.get("fails_on_base")]
     if on_base:
         test_patch = "".join(c for p, c in _file_chunks(patch) if _is_test(p))
         evidence += [{**e, "base_test_patch": bool(test_patch)}
-                     for e in checks.run_container(test_patch, on_base, image, base=True)]
+                     for e in checks.run_container(test_patch, on_base, image, base=True, **lay)]
     reg = _regression_reruns(plan, evidence, patch)
     if reg:
-        evidence += [{**e, "regression": True} for e in checks.run_container("", reg, image, base=True)]
+        evidence += [{**e, "regression": True} for e in checks.run_container("", reg, image, base=True, **lay)]
     return evidence
+
+
+def _layout(state) -> dict:
+    """The task image's layout. Defaults: SWE-bench (repo in /testbed, conda env testbed)."""
+    b = state.get("bench") or {}
+    return {"workdir": b.get("workdir", "/testbed"), "setup": b.get("setup", checks.CONDA),
+            "path": b.get("path", workspace.TESTBED_PATH), "prep": b.get("prep", "")}
 
 
 def _container(state) -> str:

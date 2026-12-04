@@ -152,13 +152,16 @@ def _docker(*args, **kw):
     return subprocess.run(["docker", *args], capture_output=True, text=True, **kw)
 
 
-def coder_container(name: str, image: str, claude_bin: Path) -> str:
+def coder_container(name: str, image: str, claude_bin: Path, prep: str = "") -> str:
     """The ticket's long-lived coder container: the image's own /testbed (with its build artifacts), kept across
-    attempts. Created if absent, restarted if stopped."""
+    attempts. Created if absent, restarted if stopped. `prep` runs once, on creation (e.g. strip git history)."""
     running = _docker("inspect", "-f", "{{.State.Running}}", name)
     if running.returncode != 0:
         _docker("run", "-d", "--platform", "linux/amd64", "--name", name,
-                "-v", f"{Path(claude_bin).resolve()}:/usr/local/bin/claude:ro", image, "sleep", "infinity", check=True)
+                "-v", f"{Path(claude_bin).resolve()}:/usr/local/bin/claude:ro", "--entrypoint", "sleep", image,
+                "infinity", check=True)
+        if prep:
+            _docker("exec", name, "bash", "-c", prep, check=True)
     elif running.stdout.strip() != "true":
         _docker("start", name, check=True)
     return name
@@ -172,15 +175,16 @@ def rm_container(name: str, transcript: Path | None = None) -> None:
 
 
 def run_coder_container(name: str, image: str, claude_bin: Path, prompt: str, proxy_url: str, dummy: str,
-                        model: str, max_turns: int, timeout_s: int) -> dict:
+                        model: str, max_turns: int, timeout_s: int, workdir: str = "/testbed",
+                        path: str | None = TESTBED_PATH, prep: str = "") -> dict:
     """Benchmark coder (DESIGN section 5): claude via `docker exec` in the ticket's container, binary mounted read-only.
     Only the -e names below enter the container; their values come from `env`, which never holds the 9Router key."""
-    coder_container(name, image, claude_bin)
+    coder_container(name, image, claude_bin, prep)
     _docker("exec", name, "bash", "-c", KILL_ALL)  # a claude left by a killed runner must not keep editing
     passed = {"ANTHROPIC_BASE_URL": proxy_url, "ANTHROPIC_AUTH_TOKEN": dummy,
               **{f"ANTHROPIC_{k}": model for k in ("MODEL", "SMALL_FAST_MODEL", "DEFAULT_HAIKU_MODEL")}}
-    cmd = ["docker", "exec", "-i", "-w", "/testbed", *(x for k in passed for x in ("-e", k)),
-           "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1", "-e", f"PATH={TESTBED_PATH}",
+    cmd = ["docker", "exec", "-i", "-w", workdir, *(x for k in passed for x in ("-e", k)),
+           "-e", "IS_SANDBOX=1", "-e", "DISABLE_TELEMETRY=1", *(("-e", f"PATH={path}") if path else ()),
            "-e", "LANG=C.UTF-8", "-e", "LC_ALL=C.UTF-8", "-e", "PYTHONIOENCODING=utf-8", name,
            "claude", "-p", "--model", model, "--max-turns", str(max_turns), "--output-format", "json",
            "--permission-mode", "bypassPermissions", "--strict-mcp-config",
@@ -212,15 +216,15 @@ def run_coder_container(name: str, image: str, claude_bin: Path, prompt: str, pr
     return result
 
 
-def container_patch(name: str, image: str) -> str:
+def container_patch(name: str, image: str, workdir: str = "/testbed") -> str:
     """The coder's change, diffed INSIDE its disposable container (the host never runs git on coder-touched files).
     Against the image's own HEAD, read from a fresh container (the coder can't move it; staged or committed changes
     are included). Not the host base_sha: the image's extra "SWE-bench" commit differs from it. Untrusted text."""
-    base = _docker("run", "--rm", "--network", "none", "--platform", "linux/amd64", image,
-                   "git", "-C", "/testbed", "rev-parse", "HEAD").stdout.strip()
+    base = _docker("run", "--rm", "--network", "none", "--platform", "linux/amd64", "--entrypoint", "git", image,
+                   "-C", workdir, "rev-parse", "HEAD").stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{40}", base):  # goes into a shell line
         raise ValueError(f"no base commit in {image}: {base[:100]!r}")
-    git = "git -c core.quotePath=false -C /testbed"
+    git = f"git -c core.quotePath=false -C {workdir}"
     excl = " ".join(f"':(exclude){x}'" for x in PATCH_JUNK)
     script = (f"{git} add -A -N && {git} diff --binary --no-renames --no-textconv --no-ext-diff --no-color "
               f"--src-prefix=a/ --dst-prefix=b/ "
