@@ -408,3 +408,46 @@ def test_summary_lists_questions_and_answers(tmp_path, monkeypatch):
     (d / "answers.jsonl").write_text('{"n": 1, "text": "Call it y."}\n')
     pipeline._handback(d, ticket.load(d), {}, "merge_ready")
     assert "Q1: Name it x or y?\nA: Call it y." in (d / "summary.md").read_text()
+
+
+def test_conflict_follow_up_round(tmp_path, monkeypatch):
+    from aie import pipeline
+    d = make_ticket(tmp_path, monkeypatch)
+    ask = lambda q, **kw: {"question": q, "decision": "ask", "evidence": "e", "to": "default", **kw}
+
+    def run(*unknowns):
+        plan = {"unknowns": list(unknowns)}
+        (d / "plan.json").write_text(json.dumps(plan))
+        return pipeline._ask(d, ticket.load(d), plan), plan
+
+    def answer(n):
+        with open(d / "answers.jsonl", "a") as f:
+            f.write(json.dumps({"n": n, "text": f"a{n}"}) + "\n")
+
+    assert run(ask("q1"))[0] == "pause"
+    answer(1)
+    assert run(ask("q1"))[0] == "replan" and ticket.load(d)["ask_rounds"] == 1
+    # re-plan raises a conflict: only the conflict is asked, the other ask is dropped
+    assert run(ask("other"), ask("answer says X, ticket shows Y?", conflict=True))[0] == "pause"
+    qs = [json.loads(l)["text"] for l in (d / "questions.jsonl").read_text().splitlines()]
+    assert qs == ["q1", "answer says X, ticket shows Y?"]
+    answer(2)
+    assert run(ask("x"))[0] == "replan" and ticket.load(d)["ask_rounds"] == 2
+    # a third round never asks: forced proceed
+    r, plan = run(ask("again", conflict=True))
+    assert r == "ok" and plan["unknowns"][0]["decision"] == "proceed"
+
+
+def test_second_round_plain_ask_unchanged(tmp_path, monkeypatch):
+    from aie import pipeline
+    d = make_ticket(tmp_path, monkeypatch)
+    u = {"question": "q", "decision": "ask", "evidence": "e", "to": "default"}
+    plan = {"unknowns": [u]}
+    (d / "plan.json").write_text(json.dumps(plan))
+    pipeline._ask(d, ticket.load(d), plan)
+    (d / "answers.jsonl").write_text('{"n": 1, "text": "a"}\n')
+    pipeline._ask(d, ticket.load(d), plan)
+    (d / "plan.json").write_text(json.dumps(plan))
+    assert pipeline._ask(d, ticket.load(d), plan) == "replan"
+    assert pipeline.NO_MORE_ASKS in (d / "review_gaps.json").read_text()
+    assert len((d / "questions.jsonl").read_text().splitlines()) == 1

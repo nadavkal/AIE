@@ -184,8 +184,8 @@ NO_MORE_ASKS = ("No further questions are allowed. For every remaining unknown, 
 
 def _ask(d, state, plan) -> str:
     """'ok' (no asks), 'replan' (all answered) or 'pause'. Answers are matched to questions by n, not counted.
-    One ask round only: a re-plan that asks again is re-planned once with NO_MORE_ASKS, then its asks become
-    proceed in code. That path never pauses."""
+    One ask round, plus one follow-up round for asks marked conflict=true (an answer contradicts the ticket or
+    tests). Any other re-ask is re-planned once with NO_MORE_ASKS; asks after round 2 become proceed in code."""
     asks = [u for u in plan.get("unknowns") or [] if u.get("decision") == "ask"]
     if not asks:
         return "ok"
@@ -196,7 +196,10 @@ def _ask(d, state, plan) -> str:
                 u.update(decision="proceed", evidence=f"(no answer allowed, assumed) {u.get('evidence')}")
             (d / "plan.json").write_text(json.dumps(plan, indent=2))
             return "ok"
-        if state.get("ask_rounds", 0) == 1:
+        conflicts = [u for u in asks if u.get("conflict") is True]
+        if state.get("ask_rounds", 0) == 1 and conflicts:  # one follow-up round, only when an answer contradicts
+            asks = conflicts                                # the ticket or tests; the re-plan after it is round 2
+        elif state.get("ask_rounds", 0) == 1:
             gaps = json.loads(_read(d / "review_gaps.json", "[]"))
             (d / "review_gaps.json").write_text(json.dumps([*gaps, NO_MORE_ASKS]))
             for f in PLAN_FILES:
