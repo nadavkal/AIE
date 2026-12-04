@@ -83,7 +83,7 @@ An invalid reply counts as a failed plan review.
   claude -p <prompt> --model <m> --tools Read,Grep,Glob --output-format json
   ```
   - working directory: a read-only copy of the repo at `base_sha`;
-  - the prompt is filled from `prompts/<role>.md`.
+  - the prompt is filled from `src/aie/prompts/<role>.md`.
 - **Coder:**
   ```
   claude -p <prompt> --model <deepseek> --max-turns 60 --output-format json --settings <sandbox.json>

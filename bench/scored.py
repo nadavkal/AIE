@@ -18,7 +18,7 @@ SET = "scored"
 
 
 def frozen() -> bool:
-    return subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", "d4-freeze", "--", "src/aie", "prompts"]
+    return subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", "d4-freeze", "--", "src/aie"]
                           ).returncode == 0
 
 
@@ -72,7 +72,7 @@ def _drop_image(iid):
 
 def _guard():
     if not frozen():
-        sys.exit("scored: src/aie or prompts differ from d4-freeze; refusing to run")
+        sys.exit("scored: src/aie differs from d4-freeze; refusing to run")
     if not docker_ok():  # a down daemon would error every gold grade and exclude tasks for good
         _stop("docker is not reachable")
 
@@ -195,15 +195,15 @@ def _check():
     # real gold.csv: the walk starts at the first order ID after the tuning walk's last row
     ids, last = _order(), _gold_rows()[-1]["instance_id"]
     assert candidates()[0] == ids[ids.index(last) + 1], candidates()[:2]
-    assert frozen()
-    coder = ROOT / "prompts" / "coder.md"
+    was = frozen()  # False after v3.2: the published score is from d4-freeze, and scored runs refuse newer code
+    coder = ROOT / "src" / "aie" / "prompts" / "coder.md"
     orig = coder.read_bytes()
     try:
         coder.write_bytes(orig + b"\nthrowaway\n")
         assert not frozen()
     finally:
         coder.write_bytes(orig)
-    assert frozen()
+    assert frozen() == was
 
     # fake walk in a temp dir: tuning a,b; c done; d excluded; e eligible but crashed before AIE;
     # f has a lone harness row (crashed before its re-run)

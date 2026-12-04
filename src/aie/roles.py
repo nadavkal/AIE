@@ -6,7 +6,7 @@ import signal
 import subprocess
 from pathlib import Path
 
-PROMPTS = Path(__file__).parents[2] / "prompts"
+PROMPTS = Path(__file__).parent / "prompts"
 CHILD = None  # pgid of the running claude call, for the runner's SIGTERM handler
 _AUTH = ("expired", "authentication_error", "usage limit", "rate limit", "re-authenticate")
 

@@ -115,7 +115,7 @@ Nothing else is reused. The product never imports `experiments/`.
 ## 11. Layout (new local repo `~/repos/aie-oss`, no remote yet) [decided: local only]
 ```
 src/aie/   cli.py  pipeline.py  roles.py  workspace.py  proxy.py  checks.py  cost.py  ticket.py
-prompts/   planner.md  plan_reviewer.md  coder.md  code_reviewer.md
+src/aie/prompts/   planner.md  plan_reviewer.md  coder.md  code_reviewer.md
 bench/     tasks.py  gold.py  reporter.py  run.py
 tests/     test_proxy.py  test_resume.py  test_checks.py
 AIE.md  LICENSE (Apache-2.0)  THIRD_PARTY_NOTICES
