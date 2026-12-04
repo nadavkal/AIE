@@ -76,7 +76,7 @@ CONDA = "source /opt/miniconda3/bin/activate testbed"  # SWE-bench image layout:
 
 
 def run_container(patch: str, checks: list[dict], image: str, base: bool = False, timeout_s: int = 600,
-                  workdir: str = "/testbed", setup: str = CONDA) -> list[dict]:
+                  workdir: str = "/testbed", setup: str = CONDA, network: bool = False) -> list[dict]:
     """checks.run for benchmark tasks: each check in a fresh container of the task image, no network, the patch
     applied inside first (on stdin). Evidence sha = sha256 of the applied patch (there is no host commit)."""
     data = patch.encode(errors="surrogateescape")  # bytes as git produced them (see workspace.container_patch)
@@ -87,7 +87,8 @@ def run_container(patch: str, checks: list[dict], image: str, base: bool = False
     evidence = []
     for c in checks:
         name = f"aie-check-{secrets.token_hex(6)}"
-        p = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", name, "--network", "none", "--platform",
+        net = [] if network else ["--network", "none"]  # network: Pro only, as its official grader (no agent runs here)
+        p = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", name, *net, "--platform",
                               "linux/amd64", *UTF8, "--entrypoint", "bash", image, "-c",
                               f"cd {workdir} && {apply}{setup + ' && ' if setup else ''}{c['cmd']}"],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
