@@ -7,6 +7,8 @@ from pathlib import Path
 MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017"
 CAP = 3
 CANNED = "Please continue working on the task. Do NOT ask for more help."
+NO_INFO = "I don't have that information"  # the FakeUser prompt's own fallback
+MAX_TOKENS = 4000  # 800 let the reasoning model spend it all on thinking and return no text
 
 
 # The FakeUser prompt below is copied verbatim from sani903/InteractiveSWEAgents (MIT License),
@@ -38,7 +40,7 @@ def _lines(p):
 def _call(proxy_url, dummy, system, messages):
     req = urllib.request.Request(
         proxy_url.rstrip("/") + "/v1/messages",
-        data=json.dumps({"model": MODEL, "max_tokens": 800, "system": system, "messages": messages}).encode(),
+        data=json.dumps({"model": MODEL, "max_tokens": MAX_TOKENS, "system": system, "messages": messages}).encode(),
         headers={"authorization": f"Bearer {dummy}", "anthropic-version": "2023-06-01",
                  "content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:
@@ -65,7 +67,7 @@ def answer_pending(d: Path, row: dict, proxy_url: str, dummy: str) -> int:
             text = CANNED
         else:
             hist.append({"role": "user", "content": q["text"]})
-            text = _call(proxy_url, dummy, system, hist)
+            text = _call(proxy_url, dummy, system, hist) or _call(proxy_url, dummy, system, hist) or NO_INFO
             hist.append({"role": "assistant", "content": text})
             hist_p.write_text(json.dumps(hist))
         with (d / "answers.jsonl").open("a") as f:
@@ -79,13 +81,14 @@ if __name__ == "__main__":
     from http.server import BaseHTTPRequestHandler, HTTPServer
     from threading import Thread
 
-    calls = []
+    calls, EMPTY = [], set()
 
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
             b = json.loads(self.rfile.read(int(self.headers["content-length"])))
             calls.append((self.path, b, self.headers["authorization"]))
-            out = json.dumps({"content": [{"type": "text", "text": f"A{len(calls)}"}]}).encode()
+            text = "" if len(calls) in EMPTY else f"A{len(calls)}"
+            out = json.dumps({"content": [{"type": "text", "text": text}]}).encode()
             self.send_response(200); self.send_header("content-length", str(len(out))); self.end_headers()
             self.wfile.write(out)
 
@@ -103,7 +106,14 @@ if __name__ == "__main__":
     assert [a["n"] for a in ans] == [1, 2, 3, 4], ans
     assert [a["text"] for a in ans] == ["A1", "A2", "A3", CANNED], ans
     assert len(calls) == 3 and calls[0][0] == "/v1/messages" and calls[0][2] == "Bearer dummy"
-    assert "ISSUE" in calls[0][1]["system"] and calls[0][1]["max_tokens"] == 800
+    assert "ISSUE" in calls[0][1]["system"] and calls[0][1]["max_tokens"] == MAX_TOKENS
     assert len(calls[2][1]["messages"]) == 5  # Q1 A1 Q2 A2 Q3, issue never in history
     assert answer_pending(d, row, f"http://127.0.0.1:{srv.server_port}", "dummy") == 0
+    # an empty reply is retried once; two empties become NO_INFO, never an empty answer
+    EMPTY.update({4, 6, 7})
+    (d / "questions.jsonl").write_text("".join(
+        json.dumps({"n": i, "to": "reporter", "text": f"Q{i}", "ts": 0}) + "\n" for i in (1, 2)))
+    (d / "answers.jsonl").unlink(); (d / "reporter_history.json").unlink()
+    answer_pending(d, row, f"http://127.0.0.1:{srv.server_port}", "dummy")
+    assert [a["text"] for a in _lines(d / "answers.jsonl")] == ["A5", NO_INFO], _lines(d / "answers.jsonl")
     print("reporter self-check ok")

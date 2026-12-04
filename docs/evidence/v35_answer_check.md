@@ -38,4 +38,11 @@ This is the behavior we wanted. The follow-up wasn't answered or graded; the rep
 - **Docker:** clean.
 
 ## Found along the way
-The simulated reporter (`bench/reporter.py`) accepts an empty model reply as an answer. In sympy-18698 the DeepSeek reporter returned "", and that went to AIE as the answer. This is a bench harness issue, not an AIE one. A fix would retry once on an empty reply.
+The simulated reporter (`bench/reporter.py`) accepts an empty model reply as an answer. In sympy-18698 the DeepSeek reporter returned "", and that went to AIE as the answer. The cause was the token limit. With `max_tokens` 800, the reasoning model spent all 800 tokens thinking and returned no text. That happened in 1 of the 16 reporter answers so far; the d4-freeze score is unaffected because it asked 0 questions.
+
+**Fixed after v0.3.2:**
+- the reporter now allows 4000 tokens;
+- it retries once on an empty reply;
+- if both replies are empty, it falls back to the FakeUser prompt's own "I don't have that information".
+
+The same question, sent live, now gets a real answer. That answer again claims a `ValueError`, which the v3.5 conflict check catches.
