@@ -13,3 +13,6 @@ bench/out/*.log
 !bench/out/d4_run.log
 bench/out/.d3_todo
 bench/out/pull_log.csv
+bench/vendor/
+bench/data/pro_v1.json
+bench/out/pull_log2.csv
