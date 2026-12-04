@@ -72,7 +72,11 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
 UTF8 = ("-e", "LANG=C.UTF-8", "-e", "LC_ALL=C.UTF-8", "-e", "PYTHONIOENCODING=utf-8")  # task images default to ASCII
 
 
-def run_container(patch: str, checks: list[dict], image: str, base: bool = False, timeout_s: int = 600) -> list[dict]:
+CONDA = "source /opt/miniconda3/bin/activate testbed"  # SWE-bench image layout: repo in /testbed, conda env
+
+
+def run_container(patch: str, checks: list[dict], image: str, base: bool = False, timeout_s: int = 600,
+                  workdir: str = "/testbed", setup: str = CONDA) -> list[dict]:
     """checks.run for benchmark tasks: each check in a fresh container of the task image, no network, the patch
     applied inside first (on stdin). Evidence sha = sha256 of the applied patch (there is no host commit)."""
     data = patch.encode(errors="surrogateescape")  # bytes as git produced them (see workspace.container_patch)
@@ -84,8 +88,8 @@ def run_container(patch: str, checks: list[dict], image: str, base: bool = False
     for c in checks:
         name = f"aie-check-{secrets.token_hex(6)}"
         p = subprocess.Popen(["docker", "run", "--rm", "-i", "--name", name, "--network", "none", "--platform",
-                              "linux/amd64", *UTF8, image, "bash", "-c",
-                              f"cd /testbed && {apply}source /opt/miniconda3/bin/activate testbed && {c['cmd']}"],
+                              "linux/amd64", *UTF8, "--entrypoint", "bash", image, "-c",
+                              f"cd {workdir} && {apply}{setup + ' && ' if setup else ''}{c['cmd']}"],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              start_new_session=True)
         CHILD, CONTAINER = p.pid, name
