@@ -4,6 +4,10 @@ AIE is a self-hosted autonomous software engineer. You give it a ticket. It give
 
 Local only today. Delivery to GitHub comes next.
 
+![How AIE works a ticket: plan, ask, review, implement, verify, hand back](docs/assets/aie-flow.gif)
+
+*Animated overview. [Interactive version](docs/assets/aie-flow.html): download and open it to hover, step through and switch to dark mode.*
+
 ## Score
 
 **AIE resolved 41/50 (82.0%) — failure line 61.6%**
