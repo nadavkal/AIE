@@ -1,0 +1,5 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_future-architect__vuls-be7b9114cc9545e68fb0ee7bc63d7ec53d1a00ad,pro_trial,True,merge_ready,0,0.003285,0.26375,1158,,20261205-005601-ec1a,,4,,6f5cef1
+instance_flipt-io__flipt-af7a0be46d15f0b63f16a868d13f3b48a838e7ce,pro_trial,False,merge_ready,0,0.003202,0.495784,1473,agent,20261205-005609-a686,,0,,6f5cef1
+instance_element-hq__element-web-ca8b1b04effb4fec0e1dd3de8e3198eeb364d50e-vnan,pro_trial,True,merge_ready,0,0.003913,0.261488,902,,20261205-011627-cd46,,0,,6f5cef1
+instance_protonmail__webclients-8be4f6cb9380fcd2e67bcb18cef931ae0d4b869c,pro_trial,True,blocked,0,0.02732,1.244132,3568,,20261205-012216-174f,,0, M yarn.lock,6f5cef1

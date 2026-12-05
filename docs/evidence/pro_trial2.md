@@ -1,6 +1,6 @@
 # SWE-bench Pro v1 trial 2: offline coder (not a score)
 
-**Verdict: the offline sandbox holds, and the grader resolves 5 of 10. AIE itself handed back only 1 as finished.** The main gap was an AIE bug (test files outside Python were not recognized), now fixed. The second gap is plan review on Pro tickets.
+**Verdict: the offline sandbox holds, and the grader resolves 5 of 10.** In the trial, AIE handed back only 1 as finished, because of an AIE bug: test files outside Python were not recognized. After the fix and a re-run of the 4 affected tasks, AIE hands back 4 of 10 as finished, and 3 of those resolve. The remaining gap is plan review on Pro tickets (3 of 10).
 
 ## Setup
 Same 10 tasks, ticket format and official grader as trial 1 (`docs/evidence/pro_trial.md`), with fresh tickets for all 10. Changes since trial 1 (v4.1):
@@ -59,7 +59,7 @@ It also reached the other parallel ticket's relay. That relay's proxy refused it
    - What went wrong: `_is_test` only knew Python test files. A check marked `fails_on_base` got none of the patch's Go, JS or TS tests on the original code. So it passed there, and AIE blocked a correct patch.
    - This hit 4 tasks: 3 of them resolve under the grader, and flipt does not.
    - The fix: `_is_test` now also matches `test/` and `__tests__/` folders, `*_test.go`, and `*.test.*`, `*.spec.*`, `*-test.*` and `*-spec.*` JS/TS files. It has a unit test, and on these patches it now picks up the test files.
-   - Not yet checked: these tasks have not been re-run with the fix.
+   - Re-run with the fix: see "Re-run of the 4 bug-hit tasks" below.
 2. **Plan review fails on Pro tickets** (3 of 10, all before any code was written).
    - In 2 of the 3, the planner left an unknown as "ask" even though asks are closed. In one, the reviewer said the ticket already answered it.
    - In the others, the reviewer found real gaps: a regression check pointed to a missing test file, and the plan missed a code path.
@@ -68,6 +68,28 @@ It also reached the other parallel ticket's relay. That relay's proxy refused it
 5. **Invalid checks.**
    - What went wrong: on the Alpine webclients image, one check was a `! grep --include ...` command. BusyBox grep has no `--include`, so grep errored, and the `!` turned the error into a pass.
    - The code reviewer caught it. Nothing was changed.
+
+## Re-run of the 4 bug-hit tasks with the fix (`bench/out/pro_trial2_fix.csv`)
+Fresh tickets on commit `6f5cef1`. On all 4, base now gets the patch's test files, and the new tests fail there as they should.
+
+| Task | Before | After | Grader | DeepSeek | Claude usage |
+|---|---|---|---|---|---|
+| vuls-be7b911 | blocked | **merge_ready** | resolved | $0.003 | $0.26 |
+| element-web-ca8b1b0 | blocked | **merge_ready** | resolved | $0.004 | $0.26 |
+| flipt-af7a0be | blocked | **merge_ready** | not resolved | $0.003 | $0.50 |
+| webclients-8be4f6c | blocked | blocked (code review) | resolved | $0.027 | $1.24 |
+
+- **flipt: the hidden test checks something the ticket doesn't ask for.**
+  - The ticket covers the tracing fields. AIE built those, and their test cases pass.
+  - 2 `TestLoad` cases fail on the existing cache warning. The repo says "Please use 'cache.backend' and 'cache.enabled' instead". The hidden test expects the two names swapped.
+  - The ticket never mentions this. AIE kept the existing text, which is right for the ticket as written.
+- **webclients: the code review blocked it on a real point.**
+  - All of AIE's checks pass, and the base check is now correct.
+  - The reviewer found that `PagingControls.tsx` drops `size="narrow"` from two dropdowns, a visual change no test covers.
+  - The grader resolves it, because it doesn't test styling.
+- **Network:** 0 network commands in the 4 transcripts.
+
+**With the fix, AIE hands back 4 of 10 as finished, and 3 of those 4 resolve.** The grader resolves 5 of 10.
 
 ## Projection (from this trial's per-task averages)
 | Sample | DeepSeek (real money) | Claude usage (equivalent, not billed) | Task time at 2 parallel |
