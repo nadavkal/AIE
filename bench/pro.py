@@ -194,6 +194,7 @@ def sanity(n):
         w = csv.writer(f)
         if new:
             w.writerow(["instance_id", "language", "gold_resolved", "empty_resolved", "leak", "claude", "error"])
+        pre = set(_docker("images", "--format", "{{.Repository}}:{{.Tag}}").stdout.split())
         for i in [i for i in _ids(n) if i not in have]:
             r = task(i)
             _docker("pull", "-q", "--platform", "linux/amd64", image_name(i))
@@ -204,7 +205,8 @@ def sanity(n):
                         g["error"] or e["error"] or ""])
             f.flush()
             print(i, r["repo_language"], "gold", g["resolved"], "empty", e["resolved"], chk, flush=True)
-            _docker("rmi", image_name(i))
+            if not _keep(image_name(i), pre):  # an image already on disk may be another job's
+                _docker("rmi", image_name(i))
 
 
 def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
