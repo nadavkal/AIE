@@ -1,5 +1,5 @@
 """SWE-bench Pro v1 (public, 731 tasks) adapter: tickets, images, history cleanup, official local grading.
-Usage: python -m bench.pro order | sanity N | run N [--parallel 2] | --check
+Usage: python -m bench.pro order | sanity N | run N [--parallel 2] [--out FILE] | score N FILE | --check
 Writes only bench/out/pro_*. The Ambig-SWE files stay untouched."""
 import ast
 import csv
@@ -176,12 +176,25 @@ def _ids(n):
     return json.loads(ORDER.read_text())["ids"][:n]
 
 
+def _last_rows(path) -> dict:
+    """instance_id -> its last row (a resumed run appends; the last row is the final one)."""
+    return {r["instance_id"]: r for r in csv.DictReader(path.open())} if path.exists() else {}
+
+
+def _done(path) -> set:
+    """IDs with a final row; harness/auth/grader rows run again (run.RERUN)."""
+    return {i for i, r in _last_rows(path).items() if r.get("failure_category") not in ("harness", "auth", "grader")}
+
+
 def sanity(n):
-    """$0 model spend: gold patch resolves, empty patch does not, history is clean, claude starts in the image."""
-    with SANITY.open("w", newline="") as f:
+    """$0 model spend: gold patch resolves, empty patch does not, history is clean, claude starts in the image.
+    Resumable: appends, skips IDs already checked."""
+    have, new = _last_rows(SANITY), not SANITY.exists()
+    with SANITY.open("a", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["instance_id", "language", "gold_resolved", "empty_resolved", "leak", "claude", "error"])
-        for i in _ids(n):
+        if new:
+            w.writerow(["instance_id", "language", "gold_resolved", "empty_resolved", "leak", "claude", "error"])
+        for i in [i for i in _ids(n) if i not in have]:
             r = task(i)
             _docker("pull", "-q", "--platform", "linux/amd64", image_name(i))
             chk = clean_git(i, claude_bin=claude_bin(i))
@@ -201,7 +214,12 @@ def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
     run.image_name, run.make_ticket, run.grade, run.WORKDIR, run.RESULTS = image_name, make_ticket, grade, "/app", out
     ok = {r["instance_id"] for r in csv.DictReader(SANITY.open())
           if r["gold_resolved"] == "True" and r["empty_resolved"] == "False" and not r["leak"] and not r["claude"]}
-    ids, stop, lock, costs = [i for i in _ids(n) if i in ok], threading.Event(), threading.Lock(), []
+    done = _done(out)  # resume: finished IDs are skipped
+    ids, stop, lock, costs = [i for i in _ids(n) if i in ok and i not in done], threading.Event(), threading.Lock(), []
+    pre = set(_docker("images", "--format", "{{.Repository}}:{{.Tag}}").stdout.split())
+    free = run._free_image
+    # operator rule: an image already on disk may belong to another job; only images this run pulled are deleted
+    run._free_image = lambda i: None if _keep(image_name(i), pre) else free(i)
 
     def one(i):
         if stop.is_set():
@@ -221,6 +239,33 @@ def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
         list(ex.map(one, ids))
     print(f"done {len(costs)}/{len(ids)}, avg ${sum(costs) / max(len(costs), 1):.2f}" +
           (" (stopped: cost)" if stop.is_set() else ""))
+
+
+def _keep(img, pre) -> bool:
+    return img.removeprefix("docker.io/") in {p.removeprefix("docker.io/") for p in pre}
+
+
+def score(n, path):
+    """Headline = resolved / n over the first n order IDs. Missing, sanity-failed or harness rows count as not
+    resolved and are listed, so nothing leaves the denominator."""
+    ids, rows_, san = _ids(n), _last_rows(Path(path)), _last_rows(SANITY)
+    res = [i for i in ids if rows_.get(i, {}).get("resolved") == "True"]
+    missing = [i for i in ids if i not in rows_]
+    mr = [i for i in ids if rows_.get(i, {}).get("aie_outcome") == "merge_ready"]
+    out = {"n": n, "resolved": len(res), "missing": missing,
+           "sanity_failed": [i for i in ids if i in san and not (san[i]["gold_resolved"] == "True" and
+                                                                san[i]["empty_resolved"] == "False")],
+           "merge_ready": len(mr), "merge_ready_resolved": len(set(mr) & set(res)),
+           "outcomes": {}, "by_lang": {},
+           "deepseek_usd": round(sum(float(r.get("deepseek_usd") or 0) for r in rows_.values() if r["instance_id"] in ids), 4),
+           "claude_usd": round(sum(float(r.get("claude_usd") or 0) for r in rows_.values() if r["instance_id"] in ids), 2)}
+    for i in ids:
+        o = rows_.get(i, {}).get("aie_outcome") or "not run"
+        out["outcomes"][o] = out["outcomes"].get(o, 0) + 1
+        lang = san.get(i, {}).get("language") or "?"
+        a, b = out["by_lang"].get(lang, (0, 0))
+        out["by_lang"][lang] = (a + (i in res), b + 1)
+    return out
 
 
 def _check():
@@ -256,6 +301,23 @@ def _check():
         assert subprocess.run(["bash", "-c", PREP.replace("cd /app", f"cd {tmp}/app")]).returncode == 0
         assert subprocess.run(["bash", "-c", leak]).returncode == 0, "leak survived PREP"
         assert "junk" in Path(tmp, "app", ".git", "info", "exclude").read_text()
+    # resume + score on synthetic rows: last row wins, harness reruns, denominator stays n
+    with tempfile.TemporaryDirectory() as tmp:
+        global ORDER, SANITY
+        o, s_ = ORDER, SANITY
+        ORDER, SANITY = Path(tmp, "o.json"), Path(tmp, "s.csv")
+        ORDER.write_text(json.dumps({"ids": ["a", "b", "c", "d"]}))
+        SANITY.write_text("instance_id,language,gold_resolved,empty_resolved,leak,claude,error\n"
+                          "a,go,True,False,,,\nb,js,True,False,,,\nc,go,False,False,,,\n")
+        f = Path(tmp, "r.csv")
+        f.write_text("instance_id,resolved,aie_outcome,failure_category,deepseek_usd,claude_usd\n"
+                     "a,False,blocked,harness,0,0\na,True,merge_ready,,0.1,1\nb,False,merge_ready,harness,0,0\n")
+        assert _done(f) == {"a"}, _done(f)
+        sc = score(4, f)
+        assert sc["n"] == 4 and sc["resolved"] == 1 and sc["missing"] == ["c", "d"] and sc["sanity_failed"] == ["c"]
+        assert sc["merge_ready"] == 2 and sc["merge_ready_resolved"] == 1 and sc["by_lang"]["go"] == (1, 2)
+        ORDER, SANITY = o, s_
+    assert _keep("jefzda/sweap-images:x", {"docker.io/jefzda/sweap-images:x"}) and not _keep("jefzda/sweap-images:y", {"jefzda/sweap-images:x"})
     print("pro self-check ok")
 
 
@@ -268,6 +330,10 @@ if __name__ == "__main__":
     elif cmd == ["sanity"]:
         sanity(int(sys.argv[2]))
     elif cmd == ["run"]:
-        run_trial(int(sys.argv[2]), int(sys.argv[4]) if sys.argv[3:4] == ["--parallel"] else 2)
+        a = sys.argv[3:]
+        opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+        run_trial(int(sys.argv[2]), int(opt("--parallel", 2)), out=Path(opt("--out", OUT / "pro_trial.csv")))
+    elif cmd == ["score"]:
+        print(json.dumps(score(int(sys.argv[2]), sys.argv[3]), indent=1))
     else:
         sys.exit(__doc__)
