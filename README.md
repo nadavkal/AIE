@@ -4,9 +4,12 @@ AIE is a self-hosted autonomous software engineer. You give it a ticket. It give
 
 Local only today. Delivery to GitHub comes next.
 
-![How AIE works a ticket: plan, ask, review, implement, verify, hand back](docs/assets/aie-flow.gif)
+<picture>
+  <source media="(min-width: 700px)" srcset="docs/assets/aie-ticket-wide.gif">
+  <img src="docs/assets/aie-ticket-square.gif" alt="Walkthrough: AIE takes a ticket from plan to a checked branch">
+</picture>
 
-*Animated overview. [Interactive version](docs/assets/aie-flow.html): download and open it to hover, step through and switch to dark mode.*
+*A 60-second walkthrough of one ticket, from plan to branch. A real run takes longer.*
 
 ## Score
 
@@ -78,6 +81,10 @@ See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay question
 5. AIE applies the patch in a fresh clone, commits it to `aie/<id>`, and runs the planned checks, also against the base commit.
 6. The code reviewer (Claude Sonnet 5.5) reviews the diff. If it finds problems, the coder gets one repair attempt.
 7. Handback: the outcome is `merge_ready`, `needs_verification`, `blocked` or `stopped`, with a summary file.
+
+![How AIE works a ticket: plan, ask, review, implement, verify, hand back](docs/assets/aie-flow.gif)
+
+*Animated overview. [Interactive version](docs/assets/aie-flow.html): download and open it to hover, step through and switch to dark mode.*
 
 More in [docs/DESIGN.md](docs/DESIGN.md).
 
