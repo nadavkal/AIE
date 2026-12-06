@@ -1,0 +1,56 @@
+{
+  "type": "flowchart",
+  "title": "From ticket to merge-ready branch",
+  "subtitle": "AIE plans, asks when it must, codes in a sandbox, then proves it on the exact commit",
+  "eyebrow": "AIE · how a ticket is worked",
+  "motion": "trace",
+  "size": "wide",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "ticket",
+      "label": "Ticket",
+      "sub": "aie run, or a Jira issue",
+      "shape": "terminal",
+      "kind": "input",
+      "row": 1,
+      "col": 0
+    },
+    {"id":"plan","label":"Plan","sub":"Opus 5.5 · checks, files, unknowns","focal":true,"row":1,"col":1},
+    {"id":"unk","label":"Safe to guess?","sub":"each unknown","shape":"decision","row":1,"col":2},
+    {"id":"ask","label":"Ask you","sub":"ticket pauses","kind":"external","row":2,"col":2},
+    {"id":"prev","label":"Plan holds up?","sub":"Sonnet 5.5 review","shape":"decision","row":0,"col":3},
+    {"id":"code","label":"Implement","sub":"DeepSeek coder · sandbox","row":1,"col":4},
+    {
+      "id": "ver",
+      "label": "Verify",
+      "sub": "checks on exact commit + base",
+      "kind": "security",
+      "row": 2,
+      "col": 4
+    },
+    {"id":"ok","label":"Checks pass?","sub":"code review if risky","shape":"decision","row":2,"col":3},
+    {
+      "id": "out",
+      "label": "Handback",
+      "sub": "merge_ready · needs_verification · blocked",
+      "shape": "terminal",
+      "focal": true,
+      "row": 3,
+      "col": 3
+    }
+  ],
+  "edges": [
+    ["ticket","plan","","primary"],
+    ["plan","unk","","primary"],
+    ["unk","ask","no, ask"],
+    ["ask","plan","answer"],
+    ["unk","prev","yes","primary"],
+    ["prev","plan","no, revise"],
+    ["prev","code","yes","primary"],
+    ["code","ver","","primary"],
+    ["ver","ok","","primary"],
+    ["ok","code","no, repair once"],
+    ["ok","out","yes","primary"]
+  ]
+}
