@@ -143,6 +143,30 @@ After the run, AIE's checks were changed to start Redis for NodeBB tasks, as the
 
 The headline above stays at 92 of 150. With this change, `merge_ready` on the 150 would be 77 instead of 72, and 63 of those would resolve (82%). That is a projection: the other 142 tasks were not run again.
 
+## Extra: Haiku coder A/B (not part of the 150 score)
+Same flow, one change: Haiku (`claude-haiku-5-5`) writes the code instead of DeepSeek. Planner and reviewers are unchanged. Config: `bench/haiku_coder.toml`. Rows: `bench/out/pro_haiku_ab.csv`.
+
+- **Tasks:** the first 30 of the 150 that reached the coder in the DeepSeek run (Go 12, Python 12, JS 6). IDs are in `bench/out/pro_haiku_ab_ids.json`. NodeBB baselines come from the Redis re-run.
+- **Route:** Haiku runs on the operator's Claude Code login through AIE's proxy. The coder still sees only a throwaway token, and the sandbox stays offline. All 463 proxy calls were Haiku and all got 200. No DeepSeek calls.
+
+| | DeepSeek | Haiku |
+|---|---|---|
+| Resolved, all 30 | 22 | 18 |
+| Plan review failed (coder never ran) | 0 | 6 |
+| Resolved, the 24 where both coders ran | 17 | 18 |
+| `merge_ready`, those 24 | 16 | 14 |
+| ... of which resolve | 13 (81%) | 11 (79%) |
+| Coder cost, all 30 | $0.35 | $0.42 |
+| Total cost, those 24 | $11.63 | $11.61 |
+| Median wall time, those 24 | 844 s | 975 s |
+
+- **The 4-task gap is not the coder.** On 6 tasks the plan review failed twice, so the run paused before any code was written. In the DeepSeek run all 6 passed review, and 5 resolved. Planner and reviewer gave a different verdict this time; the coder plays no part in that.
+- **Where both coders ran, it's a tie.** Haiku resolved 2 that DeepSeek didn't (ansible-11c1777, openlibrary-de6ae10). DeepSeek resolved 1 that Haiku didn't (NodeBB-0c81642).
+- **Cost is about the same.** The coder is a small share either way. The Claude roles (planner, reviewers) are most of the cost.
+- **Haiku is slower on Go.** The 6 vuls tasks took 2 to 4 times as long.
+- **Network:** fewer tasks with flags under Haiku (5 vs 8). Flags count attempts; the sandbox has no route out.
+- **Caveat:** 30 tasks only shows big gaps, about 15 points or more. This shows no big gap. It doesn't prove the two coders are equal.
+
 ## How this compares with public Pro numbers
 **We don't claim a ranking.**
 

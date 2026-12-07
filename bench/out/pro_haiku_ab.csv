@@ -1,0 +1,31 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_internetarchive__openlibrary-2fe532a33635aab7a9bfea5d977f6a72b280a30c-v0f5aece3601a5b4419f7ccec1dbda2071be28ee4,pro_trial,False,blocked,0,0.0,0.435947,489,agent,20261207-110108-d470,,0,,80b8f57
+instance_protonmail__webclients-6dcf0d0b0f7965ad94be3f84971afeb437f25b02,pro_trial,False,paused:operator,0,0.0,0.81882,446,agent,20261207-111123-b600,,, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,a18023d
+instance_protonmail__webclients-8be4f6cb9380fcd2e67bcb18cef931ae0d4b869c,pro_trial,False,paused:operator,0,0.0,0.808545,1175,agent,20261207-111912-9a60,,, M yarn.lock,a18023d
+instance_future-architect__vuls-78b52d6a7f480bd610b692de9bf0c86f57332f23,pro_trial,False,blocked,0,0.0,0.554735,3767,agent,20261207-110922-0d9b,,20,,a18023d
+instance_future-architect__vuls-be7b9114cc9545e68fb0ee7bc63d7ec53d1a00ad,pro_trial,True,blocked,0,0.0,0.31704,3409,,20261207-113535-9b79,,10,,a18023d
+instance_flipt-io__flipt-af7a0be46d15f0b63f16a868d13f3b48a838e7ce,pro_trial,False,merge_ready,0,0.0,0.570876,1497,agent,20261207-121038-acfe,,2,,a18023d
+instance_ansible__ansible-e22e103cdf8edc56ff7d9b848a58f94f1471a263-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,True,merge_ready,0,0.0,0.315608,479,,20261207-123553-e31d,,0,,a18023d
+instance_internetarchive__openlibrary-e1e502986a3b003899a8347ac8a7ff7b08cbfc39-v08d8e8889ec945ab821fb156c04c7d2e2810debb,pro_trial,True,blocked,0,0.0,0.92695,1377,,20261207-124604-3947,,0, M vendor/infogami,a18023d
+instance_element-hq__element-web-ca8b1b04effb4fec0e1dd3de8e3198eeb364d50e-vnan,pro_trial,True,merge_ready,0,0.0,0.597277,2459,,20261207-123303-1176,,0,,a18023d
+instance_internetarchive__openlibrary-fad4a40acf5ff5f06cd7441a5c7baf41a7d81fe4-vfa6ff903cb27f336e17654595dd900fa943dcd91,pro_trial,True,blocked,0,0.0,0.476771,516,,20261207-130954-6cab,,0,,a18023d
+instance_ansible__ansible-11c1777d56664b1acb56b387a1ad6aeadef1391d-v0f01c69f1e2528b935359cfe578530722bca2c59,pro_trial,True,merge_ready,0,0.0,0.526947,369,,20261207-131319-a52d,,0,,a18023d
+instance_flipt-io__flipt-84806a178447e766380cc66b14dee9c6eeb534f4,pro_trial,False,paused:operator,0,0.0,0.883634,2051,agent,20261207-132138-6f2b,,, M go.work.sum,a18023d
+instance_qutebrowser__qutebrowser-1a9e74bfaf9a9db2a510dc14572d33ded6040a57-v2ef375ac784985212b1805e1d0431dc8f1b3c171,pro_trial,True,blocked,0,0.0,0.313846,796,,20261207-135307-28b5,,0,,a18023d
+instance_internetarchive__openlibrary-0dc5b20fa186f9714f8a838178597e69f549d026-v2d9a6c849c60ed19fd0858ce9e40b7cc8e097e59,pro_trial,True,blocked,0,0.0,0.67335,431,,20261207-140704-7c1b,,0, M tests/integration/__init__.py;  M vendor/infogami,a18023d
+instance_future-architect__vuls-edb324c3d9ec3b107bf947f00e38af99d05b3e16,pro_trial,True,blocked,0,0.0,0.320232,3855,,20261207-131747-6f3d,,0,,a18023d
+instance_navidrome__navidrome-812dc2090f20ac4f8ac271b6ed95be5889d1a3ca,pro_trial,True,merge_ready,0,0.0,0.402287,975,,20261207-141439-5da2,,0,,a18023d
+instance_future-architect__vuls-54e73c2f5466ef5daec3fb30922b9ac654e4ed25,pro_trial,True,merge_ready,0,0.0,0.739466,2073,,20261207-143137-f6a6,,10,,a18023d
+instance_future-architect__vuls-4b680b996061044e93ef5977a081661665d3360a,pro_trial,True,merge_ready,0,0.0,0.282199,3002,,20261207-142041-219b,,0,,a18023d
+instance_future-architect__vuls-8659668177f1feb65963db7a967347a79c5f9c40,pro_trial,True,merge_ready,0,0.0,0.470931,2030,,20261207-151021-bf7d,,0,,a18023d
+instance_internetarchive__openlibrary-de6ae10512f1b5ef585c8341b451bc49c9fd4996-vfa6ff903cb27f336e17654595dd900fa943dcd91,pro_trial,True,merge_ready,0,0.0,0.4419,223,,20261207-154430-86cb,,0, M vendor/infogami,a18023d
+instance_gravitational__teleport-baeb2697c4e4870c9850ff0cd5c7a2d08e1401c9-vee9b09fb20c43af7e520f57e9239bbcf46b7113d,pro_trial,False,paused:operator,0,0.0,0.932773,2656,agent,20261207-151112-de94,,,,a18023d
+instance_ansible__ansible-c616e54a6e23fa5616a1d56d243f69576164ef9b-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,False,paused:operator,0,0.0,0.932622,272,agent,20261207-154828-f45a,,,,a18023d
+instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6,pro_trial,True,merge_ready,0,0.0,0.207439,239,,20261207-155248-dc96,,0,?? appendonlydir/,a18023d
+instance_element-hq__element-web-75c2c1a572fa45d1ea1d1a96e9e36e303332ecaa-vnan,pro_trial,False,needs_verification,0,0.0,0.377005,1469,agent,20261207-154922-6fab,,0,,a18023d
+instance_qutebrowser__qutebrowser-7f9713b20f623fc40473b7167a082d6db0f0fd40-va0fd88aac89cde702ec1ba84877234da33adce8a,pro_trial,True,merge_ready,0,0.0,0.258938,184,,20261207-161328-6d08,,0,,a18023d
+instance_gravitational__teleport-59d39dee5a8a66e5b8a18a9085a199d369b1fba8-v626ec2a48416b10a88641359a169d99e935ff037,pro_trial,True,merge_ready,0,0.0,0.520088,1462,,20261207-160225-6da5,,2,,a18023d
+instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e,pro_trial,False,merge_ready,0,0.0,0.746457,483,agent,20261207-162102-933d,,0,,a18023d
+instance_qutebrowser__qutebrowser-44e64199ed38003253f0296badd4a447645067b6-v2ef375ac784985212b1805e1d0431dc8f1b3c171,pro_trial,True,blocked,0,0.0,0.278883,328,,20261207-162903-38cf,,0,,a18023d
+instance_gravitational__teleport-47530e1fd8bfb84ec096ebcbbc29990f30829655-vee9b09fb20c43af7e520f57e9239bbcf46b7113d,pro_trial,False,paused:operator,0,0.0,0.59377,1118,agent,20261207-162024-5824,,,,a18023d
+instance_internetarchive__openlibrary-322d7a46cdc965bfabbf9500e98fde098c9d95b2-v13642507b4fc1f8d234172bf8129942da2c2ca26,pro_trial,False,merge_ready,0,0.0,0.857867,456,agent,20261207-163507-1464,,0, M vendor/infogami,a18023d
