@@ -138,6 +138,45 @@ def _file_chunks(patch: str) -> list[tuple[str, str]]:
     return out
 
 
+LOCKFILES = {"yarn.lock", "package-lock.json", "pnpm-lock.yaml"}
+BUILD_DIRS = {"public", "dist", "build"}
+PATCH_MAX = 2_000_000  # bytes, after trimming: over it the ticket blocks instead of crashing at code review
+
+
+def _left_out(path: str, text: str, keep: set) -> str | None:
+    """Why a file's change stays out of the patch, or None. Binary: never reviewable. Lockfiles and minified or
+    bundled assets in build dirs: build output, unless the plan names the file."""
+    if re.search(r"(?m)^(GIT binary patch|Binary files )", text):
+        return "binary"
+    if path in keep:
+        return None
+    p = Path(path)
+    if p.name in LOCKFILES:
+        return "lockfile"
+    if BUILD_DIRS & set(p.parts[:-1]) and p.suffix in (".js", ".css", ".map") and (
+            ".min." in p.name or p.suffix == ".map" or any(len(x) > 1000 for x in text.splitlines())):
+        return "generated"
+    return None
+
+
+def _trim_patch(patch: str, keep) -> tuple[str, list[dict]]:
+    """(patch without build output, [{path, reason}] left out). Bench patches are `git diff` (split on its
+    `diff --git` headers, which also carry binary files); local ones come from extract_patch (_file_chunks)."""
+    keep = set(keep)
+    if re.search(r"(?m)^diff --git a/", patch):
+        parts = []
+        for s in re.split(r"(?m)^(?=diff --git a/)", patch):
+            rest = s.split("\n", 1)[0][len("diff --git a/"):] if s.startswith("diff --git a/") else ""
+            parts.append((rest[:(len(rest) - 3) // 2] if rest else None, s))  # no renames: "X b/X"
+    else:
+        parts = _file_chunks(patch)
+    left = [{"path": p, "reason": r} for p, s in parts if p and (r := _left_out(p, s, keep))]
+    if not left:
+        return patch, []
+    gone = {x["path"] for x in left}
+    return "".join(s for p, s in parts if p not in gone), left
+
+
 def _is_test(path: str) -> bool:
     p = Path(path)
     js = p.suffix in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
@@ -295,6 +334,11 @@ def _implement(d, state, cfg, plan) -> str | None:
                  else workspace.extract_patch(snap, cdir))
     except ValueError as e:
         return f"coder dir refused: {e}"
+    patch, left = _trim_patch(patch, plan.get("files") or [])
+    (adir / "left_out.json").write_text(json.dumps(left, indent=2))
+    size = len(patch.encode(errors="surrogateescape"))
+    if size > PATCH_MAX:
+        return f"patch is {size / 1e6:.1f} MB after leaving out build output, over the {PATCH_MAX / 1e6:.0f} MB limit"
     (adir / "patch.diff").write_text(patch, errors="surrogateescape")
     return None
 
@@ -466,6 +510,7 @@ def _handback(d, state, plan, outcome, note=""):
     patch = _read(d / f"attempt-{n}" / "commit.diff")  # what was committed; none when it didn't apply
     evidence = json.loads(_read(d / "evidence.json", "[]"))
     review = json.loads(_read(d / "code_review.json", "{}"))
+    left = json.loads(_read(d / f"attempt-{n}" / "left_out.json", "[]"))
     calls = [f"- Proceeded: {u.get('question')} ({u.get('evidence')})" for u in plan.get("unknowns") or []
              if u.get("decision") == "proceed"]
     if plan.get("risk"):
@@ -479,6 +524,7 @@ def _handback(d, state, plan, outcome, note=""):
         f"# Ticket {state['id']}: {outcome}", "",
         f"Branch `{state['branch']}`, attempt {n}." + (f"\n\n**Note:** {note}" if note else ""), "",
         "## What changed", _diffstat(patch), "",
+        *([f"## Left out of the patch", *(f"- `{x['path']}` ({x['reason']})" for x in left), ""] if left else []),
         "## Checks", "\n".join(rows) or "- (none ran)", "",
         f"Code review: {review.get('verdict', 'not run')}", "",
         "## Questions and answers", _answers(d), "",

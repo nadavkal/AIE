@@ -43,6 +43,7 @@ Rules:
 | `questions.jsonl` / `answers.jsonl` | runtime | `{n, to, text, ts}` |
 | `plan_review.json` / `code_review.json` | reviewers | `{verdict: "pass"|"fail", gaps: [str]}` |
 | `attempt-<n>/patch.diff`, `attempt-<n>/coder.json` | runtime | the diff, and the raw `claude -p` JSON |
+| `attempt-<n>/left_out.json` | runtime | `[{path, reason}]` left out of the patch: binary, lockfile or generated (v4.3) |
 | `evidence.json` | runtime | `[{sha, cmd, exit, tail, base: bool, base_test_patch: bool}]` |
 | `attempt-<n>/commit.diff`, `attempt-<n>/touched.json` | runtime | trusted `git diff base sha` and changed paths, made before any check runs |
 | `usage.jsonl` | proxy | `{ts, model, status, usage}`, one line per upstream response |

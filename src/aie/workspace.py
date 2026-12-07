@@ -250,7 +250,8 @@ def container_patch(name: str, image: str, workdir: str = "/testbed") -> str:
         raise ValueError(f"no base commit in {image}: {base[:100]!r}")
     git = f"git -c core.quotePath=false -C {workdir}"
     excl = " ".join(f"':(exclude){x}'" for x in PATCH_JUNK)
-    script = (f"{git} add -A -N && {git} diff --binary --no-renames --no-textconv --no-ext-diff --no-color "
+    # no --binary: a binary shows as "Binary files ... differ" and pipeline._trim_patch leaves it out
+    script = (f"{git} add -A -N && {git} diff --no-renames --no-textconv --no-ext-diff --no-color "
               f"--src-prefix=a/ --dst-prefix=b/ "
               f"{base} -- . {excl}")
     out = subprocess.run(["docker", "exec", name, "bash", "-c", script], capture_output=True)

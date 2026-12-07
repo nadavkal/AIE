@@ -498,3 +498,35 @@ def test_pipeline_plan_review_two_revisions(home_dir, monkeypatch, fails):
         assert s["outcome"] == "merge_ready" and "coder" in roles_called(calls)
     else:
         assert (s["status"], s["reason"]) == ("paused", "operator") and "coder" not in roles_called(calls)
+
+
+def test_trim_patch_leaves_out_build_output():
+    from aie import pipeline
+    sec = lambda p, body: f"diff --git a/{p} b/{p}\nindex 1..2 100644\n--- a/{p}\n+++ b/{p}\n@@ -1 +1 @@\n-a\n+{body}\n"
+    fix, lock, bundle = sec("src/app.ts", "fixed"), sec("yarn.lock", "x"), sec("app/public/assets/s.js", "y" * 2000)
+    nodebb = sec("public/src/client/topic.js", "real source")  # public/ JS with short lines is source, kept
+    binary = "diff --git a/bin/tool b/bin/tool\nnew file mode 100755\nindex 0..3\nBinary files /dev/null and b/bin/tool differ\n"
+    out, left = pipeline._trim_patch(fix + lock + bundle + binary + nodebb, ["src/app.ts"])
+    assert out == fix + nodebb
+    assert left == [{"path": "yarn.lock", "reason": "lockfile"}, {"path": "app/public/assets/s.js", "reason": "generated"},
+                    {"path": "bin/tool", "reason": "binary"}]
+    assert pipeline._trim_patch(fix + lock, ["yarn.lock"]) == (fix + lock, [])  # named in the plan: kept
+    local = "--- a/app.txt\n+++ b/app.txt\n@@ -1 +1 @@\n-bug\n+fixed\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -1 +1 @@\n-1\n+2\n"
+    out, left = pipeline._trim_patch(local, ["app.txt"])
+    assert out == "--- a/app.txt\n+++ b/app.txt\n@@ -1 +1 @@\n-bug\n+fixed\n" and left[0]["reason"] == "lockfile"
+
+
+@macos
+def test_pipeline_lockfile_left_out_and_big_patch_blocks(home_dir, monkeypatch):
+    from aie import pipeline
+    d, _ = pipeline_ticket(home_dir, monkeypatch, [PLAN], repo_files={"yarn.lock": "old\n"}, extra={"yarn.lock": "new\n"})
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert s["outcome"] == "merge_ready" and "yarn.lock" not in (d / "attempt-1" / "patch.diff").read_text()
+    assert "## Left out of the patch\n- `yarn.lock` (lockfile)" in (d / "summary.md").read_text()
+    big = home_dir / "big"
+    big.mkdir()
+    d, calls = pipeline_ticket(big, monkeypatch, [PLAN], extra={"data.txt": "x" * 3_000_000 + "\n"})
+    pipeline.run(d)
+    s = ticket.load(d)
+    assert s["outcome"] == "blocked" and "over the 2 MB limit" in (d / "summary.md").read_text()
