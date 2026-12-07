@@ -122,6 +122,16 @@ def clean_git(iid, dest=None, claude_bin=None) -> dict:
         _docker("rm", "-f", name)
 
 
+# NodeBB tests need Redis, as the official run_scripts' prepare_test_environment starts it (npm install there skipped:
+# deps are in the image). config.json only where the image has none, with the official script's test values.
+NODEBB_SETUP = ("{ redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes --protected-mode no --appendonly yes "
+                ">/dev/null; } && until redis-cli ping >/dev/null 2>&1; do sleep 1; done && mkdir -p logs && "
+                "touch logs/output.log && { [ -f config.json ] || echo '{\"url\":\"http://localhost:4568\",\"secret\":"
+                "\"test-secret\",\"database\":\"redis\",\"redis\":{\"host\":\"127.0.0.1\",\"port\":6379,\"password\":"
+                "\"\",\"database\":1},\"test_database\":{\"host\":\"127.0.0.1\",\"port\":\"6379\",\"password\":\"\","
+                "\"database\":\"1\"},\"port\":\"4568\"}' > config.json; }")
+
+
 def make_ticket(iid):
     from aie import pipeline, ticket
     repo = Path.home() / ".aie" / "work" / "bench-repos" / iid
@@ -132,7 +142,8 @@ def make_ticket(iid):
     st = ticket.load(d)
     assert st["base_sha"] == task(iid)["base_commit"], st["base_sha"]
     st["ask_rounds"] = 2  # operator ruling: no questions on Pro (no reporter; other agents can't ask either)
-    st["bench"] = {"instance_id": iid, "image": image_name(iid), "workdir": "/app", "setup": "", "path": None,
+    st["bench"] = {"instance_id": iid, "image": image_name(iid), "workdir": "/app",
+                   "setup": NODEBB_SETUP if "__NodeBB-" in iid else "", "path": None,
                    "prep": PREP, "claude_bin": str(claude_bin(iid)), "check_network": True}
     ticket.save(d, st)
     (d / "review_gaps.json").write_text(json.dumps([pipeline.NO_MORE_ASKS]))
@@ -209,15 +220,15 @@ def sanity(n):
                 _docker("rmi", image_name(i))
 
 
-def run_trial(n, parallel=2, out=OUT / "pro_trial.csv"):
-    """AIE on the first n order IDs that passed sanity. Stops starting new tasks once avg cost > COST_STOP."""
+def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
+    """AIE on the first n order IDs that passed sanity (and contain `only`). Stops starting new tasks once avg cost > COST_STOP."""
     from . import run
     # ponytail: swap run.py's task hooks to Pro; a suite object if a third benchmark ever comes
     run.image_name, run.make_ticket, run.grade, run.WORKDIR, run.RESULTS = image_name, make_ticket, grade, "/app", out
     ok = {r["instance_id"] for r in csv.DictReader(SANITY.open())
           if r["gold_resolved"] == "True" and r["empty_resolved"] == "False" and not r["leak"] and not r["claude"]}
     done = _done(out)  # resume: finished IDs are skipped
-    ids, stop, lock, costs = [i for i in _ids(n) if i in ok and i not in done], threading.Event(), threading.Lock(), []
+    ids, stop, lock, costs = [i for i in _ids(n) if i in ok and i not in done and only in i], threading.Event(), threading.Lock(), []
     pre = set(_docker("images", "--format", "{{.Repository}}:{{.Tag}}").stdout.split())
     free = run._free_image
     # operator rule: an image already on disk may belong to another job; only images this run pulled are deleted
@@ -334,7 +345,8 @@ if __name__ == "__main__":
     elif cmd == ["run"]:
         a = sys.argv[3:]
         opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-        run_trial(int(sys.argv[2]), int(opt("--parallel", 2)), out=Path(opt("--out", OUT / "pro_trial.csv")))
+        run_trial(int(sys.argv[2]), int(opt("--parallel", 2)), out=Path(opt("--out", OUT / "pro_trial.csv")),
+                  only=opt("--only", ""))
     elif cmd == ["score"]:
         print(json.dumps(score(int(sys.argv[2]), sys.argv[3]), indent=1))
     else:
