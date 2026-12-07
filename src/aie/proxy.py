@@ -1,4 +1,5 @@
-"""Key-hiding proxy: dummy token in, 9Router key out, DeepSeek models only (SPECS section 5)."""
+"""Key-hiding proxy: dummy token in, 9Router key out, DeepSeek models only (SPECS section 5). Experiment-only, off by
+default: models under claude_prefix go to Anthropic on the operator's own Claude Code login (never through 9Router)."""
 import hmac
 import http.client
 import json
@@ -11,6 +12,8 @@ from pathlib import Path
 
 PATHS = ("/v1/messages", "/v1/messages?beta=true")
 PASS = ("anthropic-version", "anthropic-beta", "content-type", "accept")
+CLAUDE_UPSTREAM = "https://api.anthropic.com"
+OAUTH_BETA = "oauth-2025-04-20"
 
 
 def read_key(item: str) -> str:
@@ -18,6 +21,14 @@ def read_key(item: str) -> str:
     if out.returncode != 0:
         raise RuntimeError(f"keychain item {item!r} not readable")  # never include stdout
     return out.stdout.strip()
+
+
+def claude_login_token(item: str = "Claude Code-credentials") -> str:
+    """The operator's Claude Code login (the CLI keeps it fresh in Keychain). Read per request; never logged."""
+    try:
+        return json.loads(read_key(item))["claudeAiOauth"]["accessToken"]
+    except (ValueError, KeyError, TypeError):
+        raise RuntimeError("Claude login not readable") from None  # never include the item's contents
 
 
 def _usage(data: bytes, ctype: str):
@@ -44,10 +55,14 @@ def _usage(data: bytes, ctype: str):
 
 
 def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usage_log: Path,
-          bind: str = "127.0.0.1") -> ThreadingHTTPServer:
-    key, up = key.strip(), urllib.parse.urlsplit(upstream)
-    conn_cls = http.client.HTTPSConnection if up.scheme == "https" else http.client.HTTPConnection
+          bind: str = "127.0.0.1", claude_prefix: str = "", claude_token=claude_login_token,
+          claude_upstream: str = CLAUDE_UPSTREAM) -> ThreadingHTTPServer:
+    key = key.strip()
     lock = threading.Lock()
+
+    def conn_for(url):
+        u = urllib.parse.urlsplit(url)
+        return (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection), u
 
     class Handler(BaseHTTPRequestHandler):
         def _fail(self, code, msg):
@@ -68,10 +83,20 @@ def serve(port: int, upstream: str, key: str, dummy_token: str, prefix: str, usa
                 model = json.loads(body).get("model")
             except (ValueError, AttributeError):
                 return self._fail(400, "body must be a JSON object")
-            if not isinstance(model, str) or not model.startswith(prefix):
+            claude = bool(claude_prefix) and isinstance(model, str) and model.startswith(claude_prefix)
+            if not claude and (not isinstance(model, str) or not model.startswith(prefix)):
                 return self._fail(403, "model not allowed")
             hdrs = {h: self.headers[h] for h in PASS if self.headers.get(h)}
-            hdrs["Authorization"] = f"Bearer {key}"
+            if claude:
+                try:
+                    hdrs["Authorization"] = f"Bearer {claude_token()}"
+                except RuntimeError:
+                    return self._fail(502, "Claude login not readable")
+                betas = [b for b in hdrs.get("anthropic-beta", "").split(",") if b.strip()]
+                hdrs["anthropic-beta"] = ",".join(betas + [OAUTH_BETA])
+            else:
+                hdrs["Authorization"] = f"Bearer {key}"
+            conn_cls, up = conn_for(claude_upstream if claude else upstream)
             conn = conn_cls(up.hostname, up.port, timeout=600)
             try:
                 conn.request("POST", up.path.rstrip("/") + self.path, body=body, headers=hdrs)

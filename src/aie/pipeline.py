@@ -254,7 +254,8 @@ def _implement(d, state, cfg, plan) -> str | None:
         raise roles.RoleError(f"{GATEWAY} ({e})") from e
     log = d / "usage.jsonl"
     before, err = len(_jsonl(log)), None
-    srv = proxy.serve(0, pc["upstream"], key, dummy, pc["allowed_model_prefix"], log)
+    srv = proxy.serve(0, pc["upstream"], key, dummy, pc["allowed_model_prefix"], log,
+                      claude_prefix=pc.get("claude_model_prefix", ""))
     try:
         prompt = roles.render("coder", goal=plan.get("goal", ""), plan=_read(d / "plan.md"), answers=_answers(d),
                               checks="\n".join(f"- `{c['cmd']}`: {c.get('proves', '')}" for c in plan["checks"]),

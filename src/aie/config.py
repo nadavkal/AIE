@@ -18,6 +18,7 @@ DEFAULTS = {
         "upstream": "http://localhost:20128",
         "keychain_item": "9router-local-client-key",
         "allowed_model_prefix": "openrouter/deepseek/",
+        "claude_model_prefix": "",  # experiment-only: e.g. "claude-haiku-" sends those to the operator's Claude login
     },
 }
 
@@ -31,7 +32,7 @@ def home() -> Path:
 
 
 def load(path: Path | None = None) -> dict:
-    path = path or home() / "aie.toml"
+    path = path or Path(os.environ.get("AIE_CONFIG") or home() / "aie.toml")
     cfg = copy.deepcopy(DEFAULTS)
     if path.exists():
         for sec, vals in tomllib.loads(path.read_text()).items():
@@ -39,9 +40,11 @@ def load(path: Path | None = None) -> dict:
                 cfg.setdefault(sec, {}).update(vals)  # roles replace whole role by name
             else:
                 cfg[sec] = vals
-    prefix = cfg["proxy"]["allowed_model_prefix"]
+    prefix, cprefix = cfg["proxy"]["allowed_model_prefix"], cfg["proxy"].get("claude_model_prefix", "")
     for name, r in cfg["roles"].items():
         if r.get("via") == "proxy":
+            if cprefix and r["model"].startswith(cprefix):
+                continue  # to Anthropic on the operator's login, never 9Router
             if "claude" in r["model"].lower():
                 raise ConfigError(f"role {name}: claude model via proxy: {r['model']}")
             if not r["model"].startswith(prefix):
