@@ -68,7 +68,7 @@ you ── aie CLI (also run by Claude Code as shell commands) ──▶ runtime
 
 **AIE proxy** (~40 lines, host process) **[proposed]**:
 - swaps the dummy token for the 9Router key, which it reads from Keychain;
-- allows only DeepSeek model IDs **[decided: never Claude via 9Router]**;
+- allows only DeepSeek model IDs to 9Router **[decided: never Claude via 9Router]**, and sends Haiku model IDs to Anthropic on the operator's Claude Code login;
 - appends each response's `usage` to the ticket's `usage.jsonl`.
 
 It does no budget reservation and no stream rewriting.
@@ -77,7 +77,8 @@ It does no budget reservation and no stream rewriting.
 - **Roles:**
   - planner: Opus 5.5;
   - plan reviewer and code reviewer: Sonnet 5.5;
-  - coder and reporter: DeepSeek v4.1 flash via 9Router.
+  - coder: Haiku 5.5 via the proxy, on the operator's login (default since the v4.2 A/B; DeepSeek before);
+  - reporter: DeepSeek v4.1 flash via 9Router.
 
   **[decided]**
 - **Cost:** estimated $ at list prices for every attempt, including failed ones.

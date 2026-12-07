@@ -38,10 +38,10 @@ Read it with these limits in mind:
 - macOS. The coder runs in the Seatbelt sandbox.
 - Python 3.11 or newer.
 - [Claude Code](https://claude.com/claude-code), logged in with your own Claude account.
-- 9Router, running locally on port 20128, for the DeepSeek models.
+- 9Router, running locally on port 20128, for the DeepSeek reporter (benchmark only).
 - Docker, only for the benchmark.
 
-No API keys. Claude roles use your Claude Code login. DeepSeek goes through 9Router. Claude is never routed through 9Router.
+No API keys. Claude roles, the coder included, use your Claude Code login. DeepSeek goes through 9Router. Claude is never routed through 9Router.
 
 ## Install and first run
 
@@ -79,7 +79,7 @@ See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay question
 1. The planner (Claude Opus 5.5) reads the repo and writes a plan: checks, files, and a list of unknowns.
 2. If an unknown is not safe to guess, AIE pauses and asks you. Your answer goes back into the plan.
 3. The plan reviewer (Claude Sonnet 5.5) checks the plan. A weak plan goes back to the planner.
-4. The coder (DeepSeek v4.1 flash, via 9Router) works in a sandboxed clone of the repo.
+4. The coder (Claude Haiku 5.5, on your login through AIE's proxy) works in a sandboxed clone of the repo.
 5. AIE applies the patch in a fresh clone, commits it to `aie/<id>`, and runs the planned checks, also against the base commit.
 6. The code reviewer (Claude Sonnet 5.5) reviews the diff. If it finds problems, the coder gets one repair attempt.
 7. Handback: the outcome is `merge_ready`, `needs_verification`, `blocked` or `stopped`, with a summary file.

@@ -8,7 +8,7 @@ Contracts for `AIE_DESIGN_v3.1.md`. Only what two parts must agree on is listed 
 planner       = { harness = "claude", model = "claude-opus-5-5" }
 plan_reviewer = { harness = "claude", model = "claude-sonnet-5-5" }
 code_reviewer = { harness = "claude", model = "claude-sonnet-5-5" }
-coder         = { harness = "claude", model = "openrouter/deepseek/deepseek-v4.1-flash-1017", via = "proxy" }
+coder         = { harness = "claude", model = "claude-haiku-5-5", via = "proxy" }
 reporter      = { model = "openrouter/deepseek/deepseek-v4.1-flash-1017", via = "proxy" }
 
 [budget]
@@ -26,6 +26,7 @@ default = "operator"          # MVP: everyone routes to the operator; bench over
 upstream = "http://localhost:20128"
 keychain_item = "9router-local-client-key"
 allowed_model_prefix = "openrouter/deepseek/"
+claude_model_prefix = "claude-haiku-"   # to Anthropic on the operator's login, never 9Router
 ```
 Rules:
 - Any `via = "proxy"` model must start with `allowed_model_prefix`.

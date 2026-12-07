@@ -8,7 +8,7 @@ DEFAULTS = {
         "planner": {"harness": "claude", "model": "claude-opus-5-5"},
         "plan_reviewer": {"harness": "claude", "model": "claude-sonnet-5-5"},
         "code_reviewer": {"harness": "claude", "model": "claude-sonnet-5-5"},
-        "coder": {"harness": "claude", "model": "openrouter/deepseek/deepseek-v4.1-flash-1017", "via": "proxy"},
+        "coder": {"harness": "claude", "model": "claude-haiku-5-5", "via": "proxy"},
         "reporter": {"model": "openrouter/deepseek/deepseek-v4.1-flash-1017", "via": "proxy"},
     },
     "budget": {"local_usd": 2.0, "bench_usd": 1.0},
@@ -18,7 +18,7 @@ DEFAULTS = {
         "upstream": "http://localhost:20128",
         "keychain_item": "9router-local-client-key",
         "allowed_model_prefix": "openrouter/deepseek/",
-        "claude_model_prefix": "",  # experiment-only: e.g. "claude-haiku-" sends those to the operator's Claude login
+        "claude_model_prefix": "claude-haiku-",  # these go to Anthropic on the operator's Claude login, never 9Router
     },
 }
 

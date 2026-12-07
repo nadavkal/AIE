@@ -56,12 +56,16 @@ def test_plan_validation():
 def test_config_defaults_and_budgets(tmp_path):
     c = config.load(tmp_path / "none.toml")
     assert c["budget"] == {"local_usd": 2.0, "bench_usd": 1.0}
+    assert c["roles"]["coder"]["model"] == "claude-haiku-5-5"  # Haiku on the operator's login, via the proxy
 
 
 def test_config_rejects_claude_via_proxy(tmp_path):
     p = tmp_path / "aie.toml"
     p.write_text('[roles]\ncoder = { harness="claude", model="cc/claude-sonnet-5-5", via="proxy" }\n')
     with pytest.raises(config.ConfigError):
+        config.load(p)
+    p.write_text('[roles]\ncoder = { harness="claude", model="claude-sonnet-5-5", via="proxy" }\n')
+    with pytest.raises(config.ConfigError):  # only Haiku may take the login route
         config.load(p)
 
 
@@ -352,9 +356,9 @@ def test_pipeline_budget_pause_and_raise(home_dir, monkeypatch):
     monkeypatch.setattr(cli, "_start", lambda d: None)
     cli.main(["resume", s["id"], "--budget", "0.1"])
     assert ticket.load(d)["budget_usd"] == 0.1
-    pipeline.run(d)  # the coder spends $0.20: over budget, but verify, a skipped review and handback are free
+    pipeline.run(d)  # the coder (Haiku) spends $0.50: over budget, but verify, a skipped review and handback are free
     s = ticket.load(d)
-    assert (s["outcome"], s["spent_usd"]) == ("merge_ready", 0.22)
+    assert (s["outcome"], s["spent_usd"]) == ("merge_ready", 0.52)
     assert roles_called(calls) == ["planner", "plan_reviewer", "coder"]
 
 
