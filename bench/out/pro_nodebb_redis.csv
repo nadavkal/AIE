@@ -1,0 +1,9 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_NodeBB__NodeBB-397835a05a8e2897324e566b41c5e616e172b4af-v89631a1cdb318276acb48860c5d78077211397c6,pro_trial,True,merge_ready,0,0.001771,0.273612,166,,20261207-090739-127c,,0,?? appendonlydir/,0fb0be1
+instance_NodeBB__NodeBB-b398321a5eb913666f903a794219833926881a8f-vd59a5728dfc977f44533186ace531248c2917516,pro_trial,False,paused:operator,0,0.0,1.008028,274,agent,20261207-090726-f699,,,,0fb0be1
+instance_NodeBB__NodeBB-70b4a0e2aebebe8f2f559de6680093d96a697b2f-vnan,pro_trial,True,merge_ready,0,0.002911,0.363578,304,,20261207-091214-12ec,,0,?? appendonlydir/,0fb0be1
+instance_NodeBB__NodeBB-0c81642997ea1d827dbd02c311db9d4976112cd4-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e,pro_trial,True,merge_ready,0,0.013554,0.813761,784,,20261207-091022-ae87,,0,,0fb0be1
+instance_NodeBB__NodeBB-b1f9ad5534bb3a44dab5364f659876a4b7fe34c1-vnan,pro_trial,True,merge_ready,0,0.002572,0.300759,384,,20261207-092340-7e60,,0,?? appendonlydir/,0fb0be1
+instance_NodeBB__NodeBB-82562bec444940608052f3e4149e0c61ec80bf3f-vd59a5728dfc977f44533186ace531248c2917516,pro_trial,True,merge_ready,0,0.009446,0.288112,864,,20261207-091710-7afb,,0,,0fb0be1
+instance_NodeBB__NodeBB-be43cd25974681c9743d424238b7536c357dc8d3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e,pro_trial,False,paused:operator,0,0.0,0.655512,259,agent,20261207-093159-f82d,,,,0fb0be1
+instance_NodeBB__NodeBB-8168c6c40707478f71b8af60300830fe554c778c-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e,pro_trial,True,blocked,0,0.034159,1.179639,1947,,20261207-093049-a61b,,0,,0fb0be1

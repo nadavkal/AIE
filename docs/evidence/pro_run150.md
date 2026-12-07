@@ -126,6 +126,23 @@ Every coder transcript was scanned: 154 tickets, 5,486 shell commands. 237 of th
 
 The per-row `net_flags` column counts attempts, not successes.
 
+## Extra: NodeBB with Redis (not part of the 150 score)
+After the run, AIE's checks were changed to start Redis for NodeBB tasks, as the official grader's prep does (commit `0fb0be1`). The 8 NodeBB tasks from the 150 were run again with that change. Results: `bench/out/pro_nodebb_redis.csv`.
+
+| | Resolved | `merge_ready` | Blocked | Plan review failed |
+|---|---|---|---|---|
+| In the 150 run | 6 of 8 | 0 | 6 | 2 |
+| With Redis | 6 of 8 | 5 | 1 | 2 |
+
+- **What changed:** 5 of the 6 correct patches that had been blocked are now handed back as `merge_ready`. No `ECONNREFUSED` errors remain in the checks.
+- **Still blocked (NodeBB-8168c6c):** Redis was not the cause this time. Code review failed it: the patch adds no tests, and the checks pass on the old code too, so they don't prove the fix. The patch still resolves.
+- **Plan review failed again** on the same 2 tasks, so neither changed.
+- **Same resolve count:** the grader always started Redis, so the change only affects whether AIE trusts its own correct patches.
+- **Cost:** $0.06 DeepSeek and $4.88 Claude usage for the 8 tasks. No network flags.
+- **Not mirrored:** the official prep for 2 of these tasks also runs `npm install`. It was skipped, because the packages are already in the image.
+
+The headline above stays at 92 of 150. With this change, `merge_ready` on the 150 would be 77 instead of 72, and 63 of those would resolve (82%). That is a projection: the other 142 tasks were not run again.
+
 ## How this compares with public Pro numbers
 **We don't claim a ranking.**
 
@@ -138,7 +155,7 @@ The per-row `net_flags` column counts attempts, not successes.
 
 ## Fixes this run points to (not made)
 1. Leave build output and program files out of AIE's patch. This fixes the 10 MB crash and should cut the webclients budget stops.
-2. Start services a repo's tests need (Redis for NodeBB) in AIE's checks. The approved follow-up re-runs the 8 NodeBB tasks with this as a separately labelled line. The 150 score above doesn't change.
+2. Start services a repo's tests need in AIE's checks. **Done for NodeBB's Redis** after the run, see "Extra: NodeBB with Redis".
 3. On JS, compare `tsc` and lint errors before and after the change, instead of trusting the exit code. Give Node more memory in checks.
 4. Share the Go build cache between checks.
 5. Add a time limit to the grader.
