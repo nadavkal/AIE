@@ -221,14 +221,16 @@ def sanity(n):
 
 
 def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
-    """AIE on the first n order IDs that passed sanity (and contain `only`). Stops starting new tasks once avg cost > COST_STOP."""
+    """AIE on the first n order IDs that passed sanity (and contain one of the comma-separated `only`).
+    Stops starting new tasks once avg cost > COST_STOP."""
     from . import run
     # ponytail: swap run.py's task hooks to Pro; a suite object if a third benchmark ever comes
     run.image_name, run.make_ticket, run.grade, run.WORKDIR, run.RESULTS = image_name, make_ticket, grade, "/app", out
     ok = {r["instance_id"] for r in csv.DictReader(SANITY.open())
           if r["gold_resolved"] == "True" and r["empty_resolved"] == "False" and not r["leak"] and not r["claude"]}
     done = _done(out)  # resume: finished IDs are skipped
-    ids, stop, lock, costs = [i for i in _ids(n) if i in ok and i not in done and only in i], threading.Event(), threading.Lock(), []
+    ids = [i for i in _ids(n) if i in ok and i not in done and any(o in i for o in only.split(","))]
+    stop, lock, costs = threading.Event(), threading.Lock(), []
     pre = set(_docker("images", "--format", "{{.Repository}}:{{.Tag}}").stdout.split())
     free = run._free_image
     # operator rule: an image already on disk may belong to another job; only images this run pulled are deleted

@@ -1,0 +1,9 @@
+# Coder A/B (v4.2 extra): Haiku writes the code instead of DeepSeek. Use with AIE_CONFIG=bench/haiku_coder.toml.
+# Haiku runs on the operator's own Claude Code login through AIE's proxy, never through 9Router.
+[roles.coder]
+harness = "claude"
+model = "claude-haiku-5-5"
+via = "proxy"
+
+[proxy]
+claude_model_prefix = "claude-haiku-"
