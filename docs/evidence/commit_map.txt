@@ -1,0 +1,109 @@
+# Old -> new commit IDs after the 2026-12-07 history rewrite (author email nadav@kinoa.io -> kal.nadav@gmail.com).
+# Code and messages are unchanged: every pair has the same tree. Commit IDs recorded in results, CSVs and docs before
+# that date are old IDs: look them up here (short IDs match the start of the old ID).
+# old_id new_id subject
+5c5ebce484e5662ed8d12b11053999b2e9f68246 a6cf07fa607df605df3ac4c75c6400a8b4a8df75 D0: repo skeleton, licenses, committed Ambig-SWE order
+5f4b85395a9971b059545c46f266d754e1fda714 494badad3c6b87ba16e377cc31054f137d9bf940 D0: image prefetch with throughput log
+ed157d1c3aea3b898d80e19140b73edfc91581f9 735f9749ff7deee379ad3e25f234c4f5f0085855 docs: plan, design, specs copies for build
+dc4e9ad66879a592061b9306014b7164ae279b38 b300b13fce700c09bfb70050b9c91759a087833e D1: ticket folder, atomic state, resume rule, config
+aa44e1b74a81e8b590d46fdbefe9c54265b3aa3f 9c40f5166b7ada52e58c90e594cd384ac1d5ca04 D1: minimal key-hiding DeepSeek-only proxy
+8436e95bc1be6119e9c61795e0ff531b7edadef1 f262d8525e3b7f925cf146eef77e321d17a195bd D1: proxy hardening: no key in http.client errors, bad Content-Length 400, non-object SSE events
+9ab348f7e51ec444a65548232abb28c6377f4f36 ad7ebaac1954ff12cbe743a076453bc9543f3c65 D1: cost from proxy usage and claude json
+8032fc4059d2abe1ddbe3458bd88b6410eb4fdbb 478d8706343bf24b46f9ee1acd92b5d165536268 D1: claude role runner and role prompts (Spec Kit-derived)
+21c33daaa68d01caf3ad9456c9cf4ea3d6f0cf99 cc4d3887f9860b3228b845dcc0bcaad62de3c0fb fix: planner prompt 'to' means recipient (SPECS §3)
+5607027bf3d773af37920b4b0705a00fc6758d40 4d6996d91d5e18da97475910239f0a1873133563 D1: snapshot, worktree, sandboxed DeepSeek coder
+b663a2834bdf6898b0ab09f84490fde8d1e43cc7 7aed0c44b61e016c36dd250376ad8b68a030b257 D1: coder in private clone, patch + verified checkout, coder env allowlist, process-group kill
+93337493a2cdb6f1da374937d424b7ec3d995333 f0c421cc2d3abc1a209658ae0be32379497a4fba D1: refuse repos under temp dirs (sandbox-writable)
+338662e5eab1bc75060c2e0e306480c2befc98b2 81d4a8fcce12219e9c71825e31b09aee878a55ac docs: repo trust rule (coder clone, diff patch, trusted verify clone)
+8aec9418394b80d936c60f1869eba6f790ac0cbb e09174fbf866ad370e3be0dda0cbc2282fbbad1c D1: sandboxed check runner bound to SHA
+a0016cf65c2d10feea625b14eb497675c5e81681 143b867b1cad4a6966aa8a83e9dcbba09e88d6b4 D1: checks run with bash -c; signals confined to the sandbox
+ccba6286a9408cec265e05d1840a3959533d63b8 27a926781b37292dfce363656d8304ad1094640f D1: checks: no tty writes, kill background jobs after each check
+1a14c0f89ad2a23c7fec568fc05d21d74ced32b6 cce799568197da1f4553f6b32c30b79175fb3d8d D1: ticket pipeline
+be2ec471fa1f7e21daed2c531e5a6eacba19b384 fa2dc1ba3f5090263a7bdf10a188e03ae465f3f9 D1: aie CLI and Claude Code instructions
+41c1c3b96c4a596a75d3860cd85ab3e9a94483f7 2328f6903d3b37ee8ad1078c44cdfdd9a2b546f9 D1: pipeline fixes from review (auth on failure only, clean verify tree, base proof, ask rounds, finalize)
+81dc16ff2fd4731b3273178df983409b7b61f8d0 f9304cbed65cc5b7e37a275d0302a1aa7f61482c fix: runner guard only when status is running (pid reuse)
+8cd0de285abcb654e3bdf99f6abbd0b101c4bb24 2c5d4d2d395d4fa425d58d54902144c963c8f935 fix: isolate Claude role calls from user plugins/MCP/settings (280K -> 6K tokens per call)
+66c3db0a31b590a360be10e998d258e1e8f4e563 b5589dd023d831d57c4bfa26f739604c7b44f4a3 D1 gate: first real local ticket merge_ready
+ed107defdc2b5b06ae2e3da5a5f74a70fbfd76eb 349727ec4488d5dd99d6e5c54e25c80c63e96bc8 fix(workspace): snapshot is a trusted clone, junk dirs never reach the patch
+c6eadfa87c44c399581c99eb79cdc3103787b3c4 09544fea477a0838c5c96084312109f3037c646c fix(pipeline): committed diff for review, gateway outage pauses, ask cap proceeds
+685e9d6a566ba3840e419b7517e12b18073b1adf 42aaea6906803fb74f241e0e6b53bcef86e739d4 fix: aie stop kills the running child and never overwrites a finished ticket
+ffc6e3caf53e515d1388c70393e152d3357b6690 d2f1da123881b3fe559179b592da48a8e02bdfa1 test: stubbed pipeline loop, snapshot round trip, stop, gateway and ask-cap cases
+229a0c7bc1da2b19312cc5243b2c25de493b3e86 fd8b2905d953c0d7c46258dbe90c75efc646f2a5 test: committed diff reaches reviewer/summary/base; free steps run over budget
+e46a7216b08deba5d449b88652ed9fa3b4d8f824 b3b95fe94aa090334156cb14c85e5848adf1d9a0 D1: rerun evidence after fix wave; specs updated (status, commit.diff, ask_rounds, stdin, resume --budget, stop)
+15a58dff82495e483989d7220a9df1250c31c87b 7ec73beebcaf37a140722e138523426d7febf15f fix: commit.diff independent of user git config (prefix, ext diff, color, quotePath)
+ee9b389d6b79652fc680cafd698ae13c92893eda 155587359cb4308cb167da33f6dd1aa76cf953c2 docs: D1 build ledger (rulings, deferred minors)
+9db568903c2dffae0555fd857d979c79d081fe1b 394c93085e100db425f5bbc3831fb8fade1aaa95 docs: D2 plan
+ee57e5c9a42992f2baae3df29ba0e9c1cdd7d9ba 337d7e7d26cc7b441aea6bff34719a7e2490b221 D2: container coder and container checks for bench mode
+d6201bf4b109c1ef6700c7b75f0b57cb0d0e3165 7bfb1cb2a952da8ebe6cf9afd9f5d7c1a20833be D2: reporter, official grading, gold filter
+aa619ac664353bb869793f862634bfe2251d6b21 e1569a15e455f41d8b68afa95727e83336566ac9 D2: container coder: remove a stale container before run; probe follow-ups
+98d3d753badfde6b0726507ffc3874e89952f8ef a4a7984b79fc804f92003fdff004a14cf8c49855 ignore bench scratch outputs
+4407664e804fccd3b917882abd122a63b5ae7dc6 07bc240f153beb9f13b3c1ef973e8821eb95ce31 D2: bench intake: extract /testbed, bench ticket
+6c86792dd4e258c33c83284969a696d5dd78c114 dc94bc1a8ffc29793f054334dc61338c56358e3e D2: bench coder in a per-ticket container on the image's /testbed; patch-in-container checks
+151dea597bcc7d5410bb7ad73405f837c5ccfd98 35753bcdf93c750fb594a43c4dfc29f82c94d462 D2: bench checks: non-applying patch is could-not-run (126); byte-safe patch; stop kills check container
+f1a2cb03a4710bd6936fdbb1835adee5bb623bac 59cbb0b61020ea58e0976ee147a100160c8d190a D2: bench runner and results.csv
+5475c4ff5ce7066d8b62ed2b4b457955e842cf7e 3947807128b47d747a979b24135165d1d2cb8be5 fix: gold filter frees graded images so it can walk past 10 eligible tasks
+d82648066d519e1a0a684443a444838cdc3b8214 fb4168151d1eff1cb4f7b40cbeb38833cf1218b5 D2: frozen tuning set (20 gold-resolved of first 21 in committed order; 1 harness error excluded)
+53e2acd22c4cfb8971ef89d6c3d5595f6bf650d7 a2b91234a49ec8971811522a3ce5db449a97b9ad D2 gate: reporter handles 9Router streamed replies; Milestone A evidence (4/4 tuning resolved, ask loop verified)
+25b1a9c23ee414f979d7cde1d8cac0b618e446ac c7e1c2d8857203dd31fe6641c2e78a8be6382eae bench grade: keep instance images (cache_level instance), patch-apply failure is the agent's; gold retries harness errors once
+cefc0d650a9f5876a26a95bdc28c147bbee351dc 4828e677c7ee7a5fbc8c268b1de1370316e264f4 bench coder: no web tools, transcript kept before container removal; _file_chunks keeps  lines whole; byte-safe summary
+f482095ae72524ab4bf5b356ce05cd753c0c1fd9 895f6bbd2857e432cecc827dc59bc604184298aa bench run: per-ticket run_id, never-raising tasks, gateway waits, one re-run of harness/auth/grader rows, image cap before pull, net/dirty-testbed audit columns
+ff500ae42a6bbdee413fc9f8176f1899a2a64b95 26f338561d159753674802c18e1f4f171ecdd584 bench run: net_flags counts non-allowed tool calls and is empty when no tool call parsed; best-effort image free; in-flight pulls count toward the cap
+107275dc9ed25392d24d16831f63cd8305dc20ef 30d1c19193143ceb8e279cbc26c04741ae5d3895 D2: dirty_testbed keeps porcelain prefixes; error summary byte-safe; specs: results.csv columns
+01fac64ade35c9848846b12946346558f83e788c 60ac14eb3b608db5841d580c37a672ba5be0eeec docs: D2 build ledger
+8f5232367d85099495e6ba587e6071774e8261f5 5a4009c0fd56405a832b3f15fe3c5417a08dd3d0 bench: delete each task image once its task is done (operator rule)
+0e25e23e6bb310c33e5fe796481743170318fbff f5e64a119e90a85e370642bb3cdc2882568360d6 D3: tuning run results (20/20 officially resolved; Docker-down rows archived)
+799dfe612358af4c354993fd51a8946e1006d0ac f97738edf73123e3349b769b0380d9e4fcc70f33 D3 tuning: UTF-8 locale in task containers; planner uses the repo's own test runner; coder leaves build/test config alone
+1f0ea99d0e24a9d75ff9bcc8258a043192c2f144 01206413f3a0677adfbfdd9fc1b17467392ac69a D3: tuning recheck results and notes; freeze point for D4
+02747ed34c169ea3756a2feb78043e3503d88990 77dee2117926f494278a9bdd248b5a14a5238ffb docs: D4 plan
+41f4f3e924af444902035ea5e6ff17378b120103 bcb7b7f28a5005ccd52aeb87956c4caf3031725e D4: headline and RESULTS.md
+dd9ec7384619cf902e724e057f8dd90e501fcf58 af0bdccd1c213d92ce3829f4d58f5b0e0524f81c D4: scored walk (gold-then-AIE, resumable, freeze-guarded)
+f688e14026dfe88d6f2ed21d4e6662cf61d8a492 9278caf6716be5c2d0b91936579d38da514ce864 D4: score.py final-row rule, honest net_flags and exclusions
+3cb9e4f3bce87c2a6f19bfc38716b9a3fc0a7dd4 c762b994d13f4da2a0798ec2d364289a0a379787 D4: scored walk stops on outages instead of recording them
+7e78a00617757994d8b2d5114b0c1e37c0cec52e 669c7c3c38800d433bd8bf2ed89d46fd309b14d1 D4: scored run results
+aa6eeee6e9d2e76ab644d12ea09256ee843813d8 9c774e0444a172fad5ff0b0acc516ca74bed3572 D5 plan
+1a5f74177cae030adeb290120ee975cfdb0f245e 0e94b3b4f64abbeba59177a6d24809978e187494 D5: results check (similarity, FAIL_TO_PASS, failures, questions)
+37a82f7ccba67e08888a10b647c7d48b38633aaf 060326a4d2be32ab5e29ca21150dff48d3503501 D5: state exactly what the image history check covered
+61423d2d485da5edf8010949f2793e16188df2e1 6454d6c6801f929ef2f62d609b6f098d84cfad93 D5: ignore grader reports and run logs; keep d4 log
+c5fde3edff3cf1906224600f53fc52e6ed1bd833 3f7a06627695d7a2a637112aa520881603139c9f D5: check reads the graded patch; assert grader resolved matches
+71414c577c1dea506f69f93922dda81cfc6da59b a5966ab1f57de7357905b7e7515f152a164ebb20 D5: scrub private paths from docs
+d9cda65e9d95eb71175b30844294707ddf4d3d0a db58c454ca250d3932c25aaa8859d5ca78c464cf D5: neutralize private strings in scan notes
+98f14d5638407cb6a3de6582c6a34795d5646edd b7f569c62ff9a128be1d0ccdec992170746a7b4f D5: README
+2c66d00fe9a47f860ff64342e37b274cd1dccd5c 3a82c0be30df4598e2f171f7b44663d7f176de7e D5: README fixes (config defaults, bench commands)
+32e5a27e346a03b28847b272cf61009171d3be38 ad48c236f86272b07dea25247d7b1acce091ed82 D5: README installs editable (prompts/ are read from the checkout)
+e19bc7678e4ded3c85545be696629184aa4687b8 d711368ffc2cca926be5ed58b9db5c8b86edb518 D5: clean install test
+cc0dd76791b5df503d3f46b897deb9588587b593 4f388f90b996f84fc7b89582bc04f0288e5f8f04 D5: final-review fixes (README accuracy, reproduce steps, check robustness)
+c9f4d471b7c21a82803121a1fff386b3f50957dc 726163f8b848da957d0ecfc0dcdc309ed936475c v3.2: broad checks failing on base too give needs_verification, not blocked
+173cd2e2c390ab9b1346930cb9892d60a7925a40 14cc1df2653bff9ee481d79e43c79e2bf66183c2 v3.2: ship prompts inside the package; plain pip install works
+37849088610ff566a04067bd7fa53cc98d4cd746 a39ce604cdb799e1fbee9075ac35035cba3f09af v3.2: bench.run --out, so re-runs of new code never touch the published results.csv
+b6c340be72f4814c0ff8cd3981d03dbd74f6747e a4f8beebd3a218c9073e1e99a711e3936d5a0bcb v3.2: question analysis (105 unknowns vs full issues)
+2aef75d921891cf8a5de41a776b94de5a0a54428 99cc142d9226de8911d358b5f358e307ff7c922a v3.2: re-run failed broad checks on plain base, not with the patch's test hunks
+f3935b18a4c91e7c719c1671606912f7100abc93 fb8d851b4d8228cc464c194d767183abb5249a74 v3.2: re-run evidence and README limits
+940a5544707b4fcc48d2e3acf63e56cda3a614e3 25e0a84963fa9c0b223b690b2d76e5871e2461fe v3.3: tune2, 40 fresh gold-resolving tasks
+2d13880057bf1a8a061595ffc0415e15abc301d9 57dd60ab4aeb4717dbad6fa96f6369f168b71a1f v3.3: planner asks when a guess picks between testable behaviors
+6ddf93c67d20668c190c58e288e4b472e09d3698 61af06e2033dcde99ed45f763277d8d75bc11fba v3.3: ask-rule evidence; rule kept (34/40 both, 0.12 questions per ticket)
+fd1559aa0020b8684e54360ab55cf4edc3107e68 4b958d4e85b17dea83baef05400159ed4cf0594a v3.4: summary lists questions asked and their answers
+7286875a77693c5264a529e90a0eea29e209eb09 f881d682cdfebce8b164854c5501259227e0ef84 v3.4: AIE.md records questions and answers on the Jira issue
+2f3b9e0a3dd3efdb2d46e812ccdc33778f522e78 3927ce8e208c289b95a1a75a506ba88f48050567 v3.5: one follow-up ask round when an answer conflicts with the ticket
+e0af2617fd0d3b9a44d9f2420468ec492d2a6521 198a294f96658e43c2d914c034a16f75d32e25fa v3.5: planner checks answers against the ticket and tests
+8c1737dc813486efa60855544788d1e04695e0b3 f2df396928e261add9f3a98291477aab6f22d34b v3.5: answer-check evidence
+95edecbfc4a5a9e5ea37f94a31adba22704edac0 7e5f2dcea017f940f0d8e1de589c60ee1c3b70eb bench: reporter gets room to answer; empty reply retried once
+304dc24468b1ea7a05a0f71cb0d25a19c0e949ed bfa7fd25e45120d9f0e496247a89712dcf0efe5c v4.0: bench image layout (workdir, env setup, PATH, prep) per task
+713fe0296d6b64ab975b41bb7e4bf0cd424898ac d1b9f00b52e48c544f449b405d3e49d797b4b0ad v4.0: SWE-bench Pro v1 adapter
+fabd5ae0d75e919be7823cc926041007919d7c5d c889b2cc9dbc78310bb3c7306b8f044eca752d3f v4.0: Pro sanity on the 10 trial tasks; history cleanup deletes symrefs
+125ceba64ec33628da3dc30f397d1f5078b6c34b 6a5b61e19457e0cb4d9c86e04ce10dc80318a57e v4.0: musl claude build for Alpine-based Pro images
+d81f13f7de5c1f284384ea9626ff6dca45b7051c ec2485bd7ac4db27bf70201fdc09e7d4e10f75b4 v4.0: SWE-bench Pro trial evidence
+b39b60d1c0688bd15e51928a4b78841260adb8e2 e078f4276eb303bfe2a312055c362142bf2da5ba v4.1: offline bench coder (internal network + proxy relay)
+6f5cef1ba276599ccbda6d4c7774a5f6ae2e4d88 711df6f9441d48bdfd017ac938a0bd5e6d44f3c6 v4.1: Pro trial re-run, offline coder
+e29aaa549dd1102a533ef58f84916a13e77598fc f2adbf84f814a3b4d0cb2c9bfc04ef9213cfb53c v4.1: re-run 4 bug-hit Pro tasks with the test-file fix
+cbbd28e2ef2bcd922d0c020a8de8820423f69020 f477dc3822867c379d300cfcda40a37a4cad652c v4.2: resumable Pro sanity/run, 150 score report
+b9aefdf384c5055558bb5ee9b911baada943fe24 bad02acc943227f402af04695618a002bfdbec2c v4.2: sanity keeps images another job had
+9cc7d7317901c38fc20e7742a6043db9bc004e68 4e32dfab2483e24a857c09cc21c58558ca71d010 readme: ticket walkthrough film on top, flow gif under how it works
+34e10f71644483e0c921b2db49a9d66b3f982071 97265431404acf58eeef7a66f74b55f2e88c45da Merge pull request #1 from nadavkal/feature/readme-ticket-film
+cbfaac5c92942fb3333a4467020ec53c9e0e95cd 166120d291e72252ed3943dab0cce9a4b564b521 v4.2: SWE-bench Pro 150-task result
+0fb0be1256fd7d0766a2d6f228adbf56210f9940 c34068ee8c9190f36878eb7194d914af4142f3d5 bench: start Redis for NodeBB Pro checks, as the official prep does; run --only filter
+3a5018588032d4bc0ce4761faffc9a30fa71ba1a cc0735ed180a9c405789b7c4468530997fd170c0 v4.2 extra: NodeBB with Redis, 8-task re-run (separate from the 150 score)
+80b8f57895791f85f68f4b1dacb1e4334dbfe17c 178b55d06d1b380b8b9a2dcc5aaac20bac8a5625 proxy: experiment-only Claude coder route on the operator's own login (off by default); AIE_CONFIG; Haiku pricing
+a18023d4885e362c73d64f365e237594387551a4 a8777bdc1e1eb6fb7fe47e498cee31141c119842 bench: Haiku coder A/B config and its 30 task IDs; --only takes a comma list
+4eb312ee78fb0ec6ffabe84fb62e4704c58e691e e6cda30606a8039843999548a38c647ad01e77ea evidence: Haiku coder A/B on 30 Pro tasks (separate line, 150 score unchanged)
+b0be470bad50004614169b0aef3d0ebcc3466d8f e7d90e130d0d7b1d3b9e3d06bd1f40008937b4b9 config: Haiku is the default coder, on the operator's login through the proxy
+743515aceb764b6e638544d825749834b3863988 77a6a126dff891ed3a38e9db8c87978e2d2b9f15 bench/pro: cost stop counts all proxy spend (DeepSeek + Haiku coder)
