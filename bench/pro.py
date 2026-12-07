@@ -21,7 +21,7 @@ VENV_PY = HERE / "vendor" / ".venv" / "bin" / "python"
 HF_REV = "2d52cb3df914a3fcf80c7f66738b3a88ae37fc50"
 SEED = 20261204
 ORDER, SANITY = OUT / "pro_order.json", OUT / "pro_sanity.csv"
-COST_STOP = 1.0  # operator rule: stop the trial when the average real spend (DeepSeek) per task passes $1
+COST_STOP = 1.0  # operator rule: stop the trial when the average proxy spend (DeepSeek + Haiku coder) per task passes $1
 BUDGET = 2.0  # per ticket; AIE's local default
 
 # One-time cleanup of /app in a fresh container: v1 images ship the full upstream history, including the fixing
@@ -220,6 +220,13 @@ def sanity(n):
                 _docker("rmi", image_name(i))
 
 
+def proxy_usd(row: dict) -> float:
+    """What went through AIE's proxy for this row's ticket: DeepSeek and the Haiku coder."""
+    from aie import config, cost
+    u = config.home() / "tickets" / (row.get("ticket") or "-") / "usage.jsonl"
+    return cost.deepseek_usd(u) + cost.deepseek_usd(u, claude=True)
+
+
 def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
     """AIE on the first n order IDs that passed sanity (and contain one of the comma-separated `only`).
     Stops starting new tasks once avg cost > COST_STOP."""
@@ -243,8 +250,7 @@ def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
         if row.get("failure_category") in run.RERUN:
             row = run.run_task(i, "pro_trial", rerun_of=row.get("ticket") or "(no ticket)")
         with lock:
-            costs.append(float(row.get("deepseek_usd") or 0))  # Claude runs on the operator's login: reported, capped
-                                                                # per ticket by the budget, not counted here
+            costs.append(proxy_usd(row))  # planner/reviewers: reported, capped per ticket by the budget, not counted here
             if sum(costs) / len(costs) > COST_STOP:
                 stop.set()
         print(row, flush=True)
@@ -316,6 +322,17 @@ def _check():
         assert subprocess.run(["bash", "-c", PREP.replace("cd /app", f"cd {tmp}/app")]).returncode == 0
         assert subprocess.run(["bash", "-c", leak]).returncode == 0, "leak survived PREP"
         assert "junk" in Path(tmp, "app", ".git", "info", "exclude").read_text()
+    # cost stop counts the Haiku coder as well as DeepSeek
+    with tempfile.TemporaryDirectory() as tmp:
+        import os
+        old, os.environ["AIE_HOME"] = os.environ.get("AIE_HOME"), tmp
+        u = Path(tmp, "tickets", "t1"); u.mkdir(parents=True)
+        mtok = {"input_tokens": 1_000_000, "output_tokens": 1_000_000}
+        u.joinpath("usage.jsonl").write_text(json.dumps({"model": "claude-haiku-5-5", "usage": mtok}) + "\n" +
+                                             json.dumps({"model": "openrouter/deepseek/x", "usage": mtok}) + "\n")
+        assert abs(proxy_usd({"ticket": "t1"}) - 0.82) < 1e-9, proxy_usd({"ticket": "t1"})  # Haiku 0.60 + DeepSeek 0.22
+        assert proxy_usd({"ticket": ""}) == 0.0
+        os.environ.pop("AIE_HOME") if old is None else os.environ.__setitem__("AIE_HOME", old)
     # resume + score on synthetic rows: last row wins, harness reruns, denominator stays n
     with tempfile.TemporaryDirectory() as tmp:
         global ORDER, SANITY
