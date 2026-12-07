@@ -459,3 +459,18 @@ def test_second_round_plain_ask_unchanged(tmp_path, monkeypatch):
     assert pipeline._ask(d, ticket.load(d), plan) == "replan"
     assert pipeline.NO_MORE_ASKS in (d / "review_gaps.json").read_text()
     assert len((d / "questions.jsonl").read_text().splitlines()) == 1
+
+
+def test_answer_lists_questions_still_pending(tmp_path, monkeypatch, capsys):
+    from aie import cli
+    d = make_ticket(tmp_path, monkeypatch)
+    ticket.save(d, {**ticket.load(d), "status": "paused", "reason": "answer"})
+    (d / "questions.jsonl").write_text('{"n": 1, "to": "default", "text": "Q one?"}\n'
+                                       '{"n": 2, "to": "default", "text": "Q two?"}\n')
+    started = []
+    monkeypatch.setattr(cli, "_start", started.append)
+    cli.main(["answer", d.name, "A one"])
+    out = capsys.readouterr().out
+    assert "1 more question(s) pending" in out and "question 2 (to default): Q two?" in out and not started
+    cli.main(["answer", d.name, "A two"])
+    assert capsys.readouterr().out.strip() == "ok" and started == [d]

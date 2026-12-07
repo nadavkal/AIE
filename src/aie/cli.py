@@ -114,7 +114,10 @@ def cmd_answer(a) -> None:
     s = ticket.load(d)
     if s["status"] == "paused" and s["reason"] == "answer" and len(pending) == 1:
         _start(d)
-    print("ok")
+    rest = pending[1:]  # the ticket starts only once every question has an answer: say so
+    print(f"ok, {len(rest)} more question(s) pending:" if rest else "ok")
+    for q in rest:
+        print(f"question {q['n']} (to {q.get('to')}): {q['text']}")
 
 
 def cmd_revise(a) -> None:
