@@ -474,3 +474,27 @@ def test_answer_lists_questions_still_pending(tmp_path, monkeypatch, capsys):
     assert "1 more question(s) pending" in out and "question 2 (to default): Q two?" in out and not started
     cli.main(["answer", d.name, "A two"])
     assert capsys.readouterr().out.strip() == "ok" and started == [d]
+
+
+@macos
+@pytest.mark.parametrize("fails", [2, 3])
+def test_pipeline_plan_review_two_revisions(home_dir, monkeypatch, fails):
+    from aie import pipeline
+    d, calls = pipeline_ticket(home_dir, monkeypatch, [PLAN])
+    inner, n = pipeline.roles.run_claude, []
+
+    def run_claude(role, prompt, *a, **k):
+        if role == "plan_reviewer" and len(n) < fails:
+            n.append(1)
+            calls.append((role, prompt))
+            return {"result": f'```json\n{{"verdict": "fail", "gaps": ["gap {len(n)}"]}}\n```', "total_cost_usd": 0.01}
+        return inner(role, prompt, *a, **k)
+    monkeypatch.setattr(pipeline.roles, "run_claude", run_claude)
+    pipeline.run(d)
+    s = ticket.load(d)
+    planner = [p for r, p in calls if r == "planner"]
+    assert len(planner) == 3 and "gap 1" in planner[2] and "gap 2" in planner[2]  # both gap lists, last revision
+    if fails == 2:
+        assert s["outcome"] == "merge_ready" and "coder" in roles_called(calls)
+    else:
+        assert (s["status"], s["reason"]) == ("paused", "operator") and "coder" not in roles_called(calls)

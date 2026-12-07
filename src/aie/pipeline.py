@@ -168,13 +168,17 @@ def _plan(d, state, cfg):
     (d / "plan.json").write_text(json.dumps(plan if isinstance(plan, dict) else {}, indent=2))
 
 
+PLAN_REVISIONS = 2  # v4.3: review verdicts vary run to run; one revision stopped 21 of 150 Pro tasks
+
+
 def _review_fail(d, state, gaps) -> bool:
-    """One planner revision with the gaps, then the operator. Returns True to keep looping."""
+    """Up to PLAN_REVISIONS planner revisions, each with every gap so far, then the operator. True keeps looping."""
     (d / "plan_review.json").write_text(json.dumps({"verdict": "fail", "gaps": gaps}, indent=2))
-    if state["plan_revisions"] >= 1:
+    if state["plan_revisions"] >= PLAN_REVISIONS:
         _pause(d, state, "operator")
         return False
-    (d / "review_gaps.json").write_text(json.dumps(gaps))
+    old = json.loads(_read(d / "review_gaps.json", "[]"))  # earlier gaps (and NO_MORE_ASKS) stay in view
+    (d / "review_gaps.json").write_text(json.dumps([*old, *(g for g in gaps if g not in old)]))
     for f in PLAN_FILES:
         (d / f).unlink(missing_ok=True)
     _set(d, state, plan_revisions=state["plan_revisions"] + 1)

@@ -37,7 +37,7 @@ you ── aie CLI (also run by Claude Code as shell commands) ──▶ runtime
 ## 4. Pipeline
 1. **Plan.** The planner reads a read-only copy of the repo. It writes `plan.md` and a JSON block containing: the goal, the acceptance checks (commands), the unknowns (each marked `ask` or `proceed`, with evidence) and the files likely to change. **[decided]**
 2. **Ask.** Each `ask` goes to the person in `[contacts]`: the operator in the MVP, the reporter in benchmark runs. The ticket pauses until the answer arrives, then the planner revises the plan. **[decided]**
-3. **Plan review.** A fresh Claude session checks the plan. If it fails, the planner gets one revision. A second fail pauses the ticket for the operator. **[decided]**
+3. **Plan review.** A fresh Claude session checks the plan. If it fails, the planner revises, up to two times, each time seeing every gap found so far. A third fail pauses the ticket for the operator. **[decided; two revisions since v4.3]**
 4. **Implement.** The coder makes the change and commits on branch `aie/<id>`. Each attempt is capped at 60 turns and 20 minutes. **[decided]**
 5. **Verify.** The runtime runs the acceptance checks on that exact commit. For a bug, it also runs them on the base commit, which must fail there. **[decided]**
 6. **Code review.** This runs only if a check couldn't run, the diff touches files outside the plan, or the plan flagged a risk. **[decided]**
