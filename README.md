@@ -17,6 +17,8 @@ Local only today. Delivery to GitHub comes next.
 
 50 tasks from Ambig-SWE, graded by the official swebench harness. Details: [docs/RESULTS.md](docs/RESULTS.md) and [docs/RESULTS_CHECK.md](docs/RESULTS_CHECK.md).
 
+**SWE-bench Pro (public set): AIE resolved 92/150 (61.3%).** 150 random tasks, official Pro grader, on macOS with x86 emulation. Not a leaderboard comparison. Details: [docs/evidence/pro_run150.md](docs/evidence/pro_run150.md).
+
 Read it with these limits in mind:
 
 - Ambig-SWE is public. The models may have seen it.
