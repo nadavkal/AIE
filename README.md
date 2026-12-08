@@ -2,7 +2,7 @@
 
 AIE is a self-hosted autonomous software engineer. You give it a ticket. It gives back a git branch in your local repo that it has checked and judges merge-ready. You still review it. When the ticket leaves out something it can't safely guess, it asks you.
 
-Local only today. Delivery to GitHub comes next.
+AIE delivers a local Git branch today. GitHub PR delivery is planned.
 
 <picture>
   <source media="(min-width: 700px)" srcset="docs/assets/aie-ticket-wide.gif">
@@ -13,11 +13,13 @@ Local only today. Delivery to GitHub comes next.
 
 ## Score
 
-**AIE resolved 41/50 (82.0%) — failure line 61.6%**
+**Ambig-SWE: AIE resolved 41/50 (82.0%) in the original scored run.** The failure line was 61.6%.
 
 50 tasks from Ambig-SWE, graded by the official swebench harness. Details: [docs/RESULTS.md](docs/RESULTS.md) and [docs/RESULTS_CHECK.md](docs/RESULTS_CHECK.md).
 
-**SWE-bench Pro (public set): AIE resolved 92/150 (61.3%).** 150 random tasks, official Pro grader, on macOS with x86 emulation. Not a leaderboard comparison. Details: [docs/evidence/pro_run150.md](docs/evidence/pro_run150.md).
+**SWE-bench Pro (public set): AIE resolved 92/150 (61.3%) in the original scored run.** 150 random tasks, official Pro grader, on macOS with x86 emulation. Not a leaderboard comparison.
+
+The v4.3 follow-up resolved **11/26 selected tasks**, up from **4/26** on those same tasks in the original run. The fresh-task run has no graded results yet. See the [SWE-bench Pro report](docs/evidence/pro_run150.md) for both the original score and the targeted rerun.
 
 Read it with these limits in mind:
 
