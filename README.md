@@ -88,7 +88,7 @@ See [AIE.md](AIE.md). It tells Claude Code how to start a ticket, relay question
 
 *Animated overview. [Interactive version](docs/assets/aie-flow.html): download and open it to hover, step through and switch to dark mode.*
 
-More in [docs/DESIGN.md](docs/DESIGN.md).
+More in [docs/DESIGN.md](docs/DESIGN.md). The [product planning documents](docs/planning/README.md) cover the requirements, design, technical contracts, and delivery plans.
 
 ## Reproduce the benchmark
 
