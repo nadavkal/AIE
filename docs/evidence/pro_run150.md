@@ -167,6 +167,33 @@ Same flow, one change: Haiku (`claude-haiku-5-5`) writes the code instead of Dee
 - **Network:** fewer tasks with flags under Haiku (5 vs 8). Flags count attempts; the sandbox has no route out.
 - **Caveat:** 30 tasks only shows big gaps, about 15 points or more. This shows no big gap. It doesn't prove the two coders are equal.
 
+## Extra: v4.3 fixes on the tasks they target (not part of the 150 score)
+Same 150-run setup, re-run on the 26 tasks the v4.3 fixes aim at: the 21 plan-review stops, the 4 webclients budget stops and the flipt patch-size crash. IDs: `bench/out/pro_v43_rerun_ids.json`. Rows: `bench/out/pro_v43_rerun.csv` (commit 5870e36).
+
+- **Fixes:** plan review may revise twice instead of once, and the patch leaves out lockfiles, binaries and built JS/CSS unless the plan names them.
+- **Coder differs:** this re-run used the new default coder, Haiku. The 150 run used DeepSeek. The A/B above showed a tie, but it is a second change.
+
+| | 150 run | v4.3 re-run |
+|---|---|---|
+| Reached the coder | 5 of 26 | 21 of 26 |
+| Resolved | 4 | 11 |
+| `merge_ready` | 0 | 13 |
+| ... of which resolve | - | 7 (54%) |
+| `needs_verification` | 0 | 3 (2 resolve) |
+| `blocked` | 0 | 5 (2 resolve) |
+| Still stopped by plan review (after 2 revisions) | 21 | 3 |
+| Hit the $2 budget | 4 | 2 |
+| Crashed | 1 | 0 |
+
+- **Plan review:** 16 of the 21 now reach the coder, and 8 resolve. 3 fail review a third time. 2 hit the budget during the extra planning rounds, before any code.
+- **Webclients:** all 4 now finish under budget. 3 still resolve (b387b24 no longer does). Each had 2 to 6 files left out (`sandbox.js` bundles, `yarn.lock`).
+- **flipt-e594593:** no crash. The patch is now small; AIE's code review blocked it, and it doesn't resolve.
+- **Patch size:** the largest patch in the re-run is 50 KB. None hit the 2 MB limit.
+- **`merge_ready` precision is low here (54% vs 81% in the 150 run).** These are the hardest tasks for AIE's plans, so expect worse.
+- **Cost:** $25.83 Claude usage for 26 tasks ($0.99 each), including the Haiku coder. $0.61 went through AIE's proxy. No DeepSeek spend.
+- **Network:** 6 tasks with flags (166 attempts). Flags count attempts; `aie-offline` is internal, with no route out.
+- **What it means for the score:** +7 resolved on these tasks would take the 150 run from 92 to about 99. Treat that as an upper bound: these tasks were picked because they failed, so some gain is luck on a second try, and a full re-run would also lose some tasks that passed before.
+
 ## How this compares with public Pro numbers
 **We don't claim a ranking.**
 
@@ -177,8 +204,8 @@ Same flow, one change: Haiku (`claude-haiku-5-5`) writes the code instead of Dee
 - **Sampling error:** on 150 tasks, the score has a margin of about ±8 points by chance (95%).
 - **Scores that model vendors report themselves** use their own setups, and are not comparable either.
 
-## Fixes this run points to (not made)
-1. Leave build output and program files out of AIE's patch. This fixes the 10 MB crash and should cut the webclients budget stops.
+## Fixes this run points to
+1. Leave build output and program files out of AIE's patch. **Done in v4.3**, see "Extra: v4.3 fixes".
 2. Start services a repo's tests need in AIE's checks. **Done for NodeBB's Redis** after the run, see "Extra: NodeBB with Redis".
 3. On JS, compare `tsc` and lint errors before and after the change, instead of trusting the exit code. Give Node more memory in checks.
 4. Share the Go build cache between checks.

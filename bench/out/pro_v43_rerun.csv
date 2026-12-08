@@ -1,0 +1,27 @@
+instance_id,set,resolved,aie_outcome,questions_asked,deepseek_usd,claude_usd,wall_s,failure_category,ticket,rerun_of,net_flags,dirty_testbed,aie_commit
+instance_ansible__ansible-e40889e7112ae00a21a2c74312b330e67a766cc0-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,False,paused:operator,0,0.0,1.317132,341,agent,20261208-002330-0369,,,,5870e36
+instance_ansible__ansible-748f534312f2073a25a87871f5bd05882891b8c4-v0f01c69f1e2528b935359cfe578530722bca2c59,pro_trial,True,merge_ready,0,0.0,0.394488,224,,20261208-002905-d540,,0,,5870e36
+instance_NodeBB__NodeBB-b398321a5eb913666f903a794219833926881a8f-vd59a5728dfc977f44533186ace531248c2917516,pro_trial,False,paused:operator,0,0.0,1.824756,483,agent,20261208-003308-2ee8,,,,5870e36
+instance_protonmail__webclients-da91f084c0f532d9cc8ca385a701274d598057b8,pro_trial,False,blocked,0,0.0,0.723989,903,agent,20261208-004210-a9ca,,0, M yarn.lock,5870e36
+instance_internetarchive__openlibrary-53d376b148897466bb86d5accb51912bbbe9a8ed-v08d8e8889ec945ab821fb156c04c7d2e2810debb,pro_trial,True,merge_ready,0,0.0,1.318812,572,,20261208-005640-69ad,,0, M vendor/infogami,5870e36
+instance_protonmail__webclients-6dcf0d0b0f7965ad94be3f84971afeb437f25b02,pro_trial,True,blocked,0,0.0,1.196348,2777,,20261208-002530-007d,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,5870e36
+instance_internetarchive__openlibrary-acdddc590d0b3688f8f6386f43709049622a6e19-vfa6ff903cb27f336e17654595dd900fa943dcd91,pro_trial,True,merge_ready,0,0.0,0.413143,259,,20261208-010952-e383,,0, M vendor/infogami,5870e36
+instance_future-architect__vuls-e1fab805afcfc92a2a615371d0ec1e667503c254-v264a82e2f4818e30f5a25e4da53b27ba119f62b5,pro_trial,False,merge_ready,0,0.0,1.342516,2900,agent,20261208-010611-faee,,16,,5870e36
+instance_ansible__ansible-bf98f031f3f5af31a2d78dc2f0a58fe92ebae0bb-v1055803c3a812189a1133297f7f5468579283f86,pro_trial,True,needs_verification,0,0.0,0.454268,353,,20261208-015418-56b8,,0,,5870e36
+instance_protonmail__webclients-863d524b5717b9d33ce08a0f0535e3fd8e8d1ed8,pro_trial,True,merge_ready,0,0.0,0.771526,3109,,20261208-012006-84d2,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,5870e36
+instance_protonmail__webclients-369fd37de29c14c690cb3b1c09a949189734026f,pro_trial,False,paused:budget,0,0.0,2.543224,718,budget,20261208-020728-31df,,, M yarn.lock,5870e36
+instance_internetarchive__openlibrary-3f7db6bbbcc7c418b3db72d157c6aed1d45b2ccf-v430f20c722405e462d9ef44dee7d34c41e76fe7a,pro_trial,True,merge_ready,0,0.0,0.324494,279,,20261208-021901-37c8,,2, M vendor/infogami,5870e36
+instance_tutao__tutanota-fe240cbf7f0fdd6744ef7bef8cb61676bcdbb621-vc4e41fd0029957297843cb9dec4a25c7c756f029,pro_trial,True,blocked,0,0.0,0.37126,1090,,20261208-022418-d057,,0, M package-lock.json;  M package.json,5870e36
+instance_gravitational__teleport-78b0d8c72637df1129fb6ff84fc49ef4b5ab1288,pro_trial,False,merge_ready,0,0.0,1.398872,2468,agent,20261208-020523-6235,,12,,5870e36
+instance_qutebrowser__qutebrowser-a25e8a09873838ca9efefd36ea8a45170bbeb95c-vc2f56a753b62a190ddb23cd330c257b9cf560d12,pro_trial,False,blocked,0,0.0,0.408752,222,agent,20261208-024123-01c5,,0,,5870e36
+instance_future-architect__vuls-3c1489e588dacea455ccf4c352a3b1006902e2d4,pro_trial,False,paused:budget,0,0.0,2.019678,636,budget,20261208-024127-ddd8,,,,5870e36
+instance_navidrome__navidrome-b65e76293a917ee2dfc5d4b373b1c62e054d0dca,pro_trial,False,merge_ready,0,0.0,0.853407,708,agent,20261208-024512-7923,,56,,5870e36
+instance_element-hq__element-web-ecfd1736e5dd9808e87911fc264e6c816653e1a9-vnan,pro_trial,True,merge_ready,0,0.0,0.707352,1611,,20261208-025209-3b25,,0,,5870e36
+instance_flipt-io__flipt-65581fef4aa807540cb933753d085feb0d7e736f,pro_trial,False,merge_ready,0,0.0,1.078517,1527,agent,20261208-025653-880d,,78,,5870e36
+instance_flipt-io__flipt-e594593dae52badf80ffd27878d2275c7f0b20e9,pro_trial,False,blocked,0,0.0,1.174505,956,agent,20261208-031915-990e,,0, M go.work.sum,5870e36
+instance_NodeBB__NodeBB-be43cd25974681c9743d424238b7536c357dc8d3-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e,pro_trial,False,merge_ready,0,0.0,0.478061,368,agent,20261208-033453-6a95,,0,,5870e36
+instance_gravitational__teleport-0415e422f12454db0c22316cf3eaa5088d6b6322,pro_trial,False,merge_ready,0,0.0,1.130632,1269,agent,20261208-034458-0c3d,,2,,5870e36
+instance_protonmail__webclients-b387b24147e4b5ec3b482b8719ea72bee001462a,pro_trial,False,needs_verification,0,0.0,1.387837,2553,agent,20261208-032344-70d5,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,5870e36
+instance_protonmail__webclients-cba6ebbd0707caa524ffee51c62b197f6122c902,pro_trial,True,merge_ready,0,0.0,0.347459,857,,20261208-040310-ce1c,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,5870e36
+instance_internetarchive__openlibrary-9cd47f4dc21e273320d9e30d889c864f8cb20ccf-v0f5aece3601a5b4419f7ccec1dbda2071be28ee4,pro_trial,False,paused:operator,0,0.0,0.927367,266,agent,20261208-041624-0d6d,,,,5870e36
+instance_protonmail__webclients-dfe5604193d63bfcb91ce60d62db2f805c43bf11,pro_trial,True,needs_verification,0,0.0,0.920655,1877,,20261208-040527-430f,,0, M applications/drive/public/assets/sandbox.js;  M applications/mail/public/assets/sandbox.js;  M yarn.lock,5870e36
