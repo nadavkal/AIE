@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import os
+import re
 import secrets
 import signal
 import subprocess
@@ -29,7 +30,24 @@ PROFILE = """(version 1)
 """
 CHILD = None  # pgid of the running check, for the runner's SIGTERM handler
 CONTAINER = None  # name of the running bench check container, for the same handler
-CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD and GIT_CONFIG_GLOBAL below
+CHECK_ENV = ("PATH", "HOME", "LANG", "TERM")  # plus TMPDIR, PWD, GIT_CONFIG_GLOBAL and NODE_OPTIONS below
+NODE_OPTIONS = "--max-old-space-size=4096"  # whole-project tsc on big monorepos ran out of Node's default heap (exit 134)
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+TSC = re.compile(r"^(\S+?)(?:\(\d+,\d+\)|:\d+:\d+)\s*[:-]?\s*error (TS\d+): (.*)$")
+ESLINT = re.compile(r"^\s+\d+:\d+\s+error\s+(.*)$")
+
+
+def diagnostics(out: str) -> list[str]:
+    """tsc and ESLint errors without line/column, so the same error still matches after lines shift."""
+    found, file = [], ""
+    for line in ANSI.sub("", out).splitlines():
+        if m := TSC.match(line):
+            found.append(f"{m[1]} {m[2]} {m[3].strip()}")
+        elif m := ESLINT.match(line):
+            found.append(f"{file} {' '.join(m[1].split())}")
+        elif line and not line[0].isspace() and "/" in line:
+            file = line.strip()  # ESLint's stylish format: the file on its own line, then its errors
+    return found
 
 
 def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: int = 600) -> list[dict]:
@@ -43,7 +61,8 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
     home = os.path.realpath(os.environ.get("HOME") or Path.home())
     tmp = tempfile.gettempdir()
     env = {**{k: os.environ[k] for k in CHECK_ENV if k in os.environ}, "TMPDIR": tmp, "PWD": str(wt),
-           "GIT_CONFIG_GLOBAL": "/dev/null"}  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
+           "GIT_CONFIG_GLOBAL": "/dev/null",  # ~/.gitconfig is unreadable in the sandbox and git aborts on it
+           "NODE_OPTIONS": NODE_OPTIONS}
     sandbox = ["sandbox-exec", "-D", f"HOME={home}", "-D", f"WT={wt}", "-D", f"TMP={os.path.realpath(tmp)}",
                "-p", PROFILE, "/bin/bash", "-c"]  # not -l: /etc/profile path_helper puts /usr/bin first
     global CHILD
@@ -64,12 +83,14 @@ def run(wt: Path, checks: list[dict], sha: str, base: bool = False, timeout_s: i
             code = None  # timed out: neither a pass nor a fail on base
         _kill_group(p.pid)  # background jobs (nohup ... &) must not outlive the check
         CHILD = None
-        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
-                         "tail": out.decode(errors="replace")[-2000:], "base": base})
+        text = out.decode(errors="replace")
+        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code, "tail": text[-2000:], "base": base,
+                         "errors": diagnostics(text)})
     return evidence
 
 
-UTF8 = ("-e", "LANG=C.UTF-8", "-e", "LC_ALL=C.UTF-8", "-e", "PYTHONIOENCODING=utf-8")  # task images default to ASCII
+UTF8 = ("-e", "LANG=C.UTF-8", "-e", "LC_ALL=C.UTF-8", "-e", "PYTHONIOENCODING=utf-8",  # task images default to ASCII
+        "-e", f"NODE_OPTIONS={NODE_OPTIONS}")
 
 
 CONDA = "source /opt/miniconda3/bin/activate testbed"  # SWE-bench image layout: repo in /testbed, conda env
@@ -106,8 +127,9 @@ def run_container(patch: str, checks: list[dict], image: str, base: bool = False
             code = None  # timed out: neither a pass nor a fail on base
         _kill_group(p.pid)
         CHILD = CONTAINER = None
-        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code,
-                         "tail": out.decode(errors="replace")[-2000:], "base": base})
+        text = out.decode(errors="replace")
+        evidence.append({"sha": sha, "cmd": c["cmd"], "exit": code, "tail": text[-2000:], "base": base,
+                         "errors": diagnostics(text)})
     return evidence
 
 

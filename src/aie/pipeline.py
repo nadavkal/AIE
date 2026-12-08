@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import traceback
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -386,7 +387,7 @@ def _verify(d, state, plan):
             if reg:  # plain base, its own clone: checks.run never runs twice in one dir
                 rdir = workspace._clone(repo, state["base_sha"], _fresh(work / f"base-reg-{n}"))
                 evidence += [{**e, "regression": True} for e in checks.run(rdir, reg, state["base_sha"], base=True)]
-    (d / "evidence.json").write_text(json.dumps(evidence, indent=2))
+    (d / "evidence.json").write_text(json.dumps(_no_new_errors(evidence), indent=2))
 
 
 def _verify_bench(d, state, plan, patch) -> list[dict]:
@@ -443,6 +444,24 @@ def _regression_reruns(plan, evidence, diff) -> list[dict]:
     new = [p for p, c in _file_chunks(diff) if "\n--- /dev/null" in "\n" + c]
     return [c for c in plan["checks"] if not c.get("fails_on_base") and c["cmd"] in failed
             and not any(f in c["cmd"] for f in new)]
+
+
+TYPECHECK = re.compile(r"\btsc\b|lint")
+TEST_RUNNER = re.compile(r"jest|mocha|karma|vitest|pytest|go test|\btest\b")  # "tsc; jest": jest output isn't parsed
+
+
+def _no_new_errors(evidence) -> list[dict]:
+    """Mark a tsc or lint regression check that failed the same way on base, with no error the base didn't have.
+    A note for the operator only: the outcome stays needs_verification. Replayed on Pro, passing these let 3 wrong
+    JS patches out of 5 through, so the old failure still blocks merge_ready. Matched on parsed tsc/ESLint errors only,
+    and never for a test runner, whose new failures aren't parsed."""
+    base = {e["cmd"]: e for e in evidence if e["base"] and e.get("regression")}
+    def same(e):
+        b = base.get(e["cmd"])
+        return (not e["base"] and b and TYPECHECK.search(e["cmd"]) and not TEST_RUNNER.search(e["cmd"])
+                and e["exit"] not in (0, *COULD_NOT_RUN) and e["exit"] == b["exit"] and e.get("errors")
+                and b.get("errors") and not Counter(e["errors"]) - Counter(b["errors"]))
+    return [{**e, "no_new_errors": True} if same(e) else e for e in evidence]
 
 
 def _old_failures(evidence) -> set[str]:
@@ -516,7 +535,10 @@ def _handback(d, state, plan, outcome, note=""):
     if plan.get("risk"):
         calls.append(f"- Plan risk: {plan['risk']}")
     calls += [f"- Code review gap: {g}" for g in review.get("gaps") or []]
-    calls += [f"- `{c}` failed before and after the change; not proven clean" for c in sorted(_old_failures(evidence))]
+    clean = {e["cmd"] for e in evidence if e.get("no_new_errors")}
+    calls += [f"- `{c}` failed before and after the change"
+              + ("; it found no new errors, but other failures aren't proven clean" if c in clean else "; not proven clean")
+              for c in sorted(_old_failures(evidence))]
     rows = [f"- `{e['cmd']}`{' (base' + (', regression' if e.get('regression') else '') + (', test hunks applied' if e.get('base_test_patch') else '') + ')' if e['base'] else ''}"
             f": exit {e['exit']}" for e in evidence]
     secs = (datetime.now(timezone.utc) - datetime.fromisoformat(state["started_at"])).total_seconds()

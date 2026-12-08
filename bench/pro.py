@@ -1,5 +1,5 @@
 """SWE-bench Pro v1 (public, 731 tasks) adapter: tickets, images, history cleanup, official local grading.
-Usage: python -m bench.pro order | sanity N | run N [--parallel 2] [--out FILE] | score N FILE | --check
+Usage: python -m bench.pro order | sanity N | run N [--parallel 2] [--out FILE] [--from K] | score N FILE [--from K] | --check
 Writes only bench/out/pro_*. The Ambig-SWE files stay untouched."""
 import ast
 import csv
@@ -183,8 +183,9 @@ def order():
     print(f"{len(ids)} ids, first: {ids[:3]}")
 
 
-def _ids(n):
-    return json.loads(ORDER.read_text())["ids"][:n]
+def _ids(n, start=1):
+    """Order IDs start..n (1-based, inclusive)."""
+    return json.loads(ORDER.read_text())["ids"][start - 1:n]
 
 
 def _last_rows(path) -> dict:
@@ -227,8 +228,8 @@ def proxy_usd(row: dict) -> float:
     return cost.deepseek_usd(u) + cost.deepseek_usd(u, claude=True)
 
 
-def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
-    """AIE on the first n order IDs that passed sanity (and contain one of the comma-separated `only`).
+def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only="", start=1):
+    """AIE on order IDs start..n that passed sanity (and contain one of the comma-separated `only`).
     Stops starting new tasks once avg cost > COST_STOP."""
     from . import run
     # ponytail: swap run.py's task hooks to Pro; a suite object if a third benchmark ever comes
@@ -236,7 +237,7 @@ def run_trial(n, parallel=2, out=OUT / "pro_trial.csv", only=""):
     ok = {r["instance_id"] for r in csv.DictReader(SANITY.open())
           if r["gold_resolved"] == "True" and r["empty_resolved"] == "False" and not r["leak"] and not r["claude"]}
     done = _done(out)  # resume: finished IDs are skipped
-    ids = [i for i in _ids(n) if i in ok and i not in done and any(o in i for o in only.split(","))]
+    ids = [i for i in _ids(n, start) if i in ok and i not in done and any(o in i for o in only.split(","))]
     stop, lock, costs = threading.Event(), threading.Lock(), []
     pre = set(_docker("images", "--format", "{{.Repository}}:{{.Tag}}").stdout.split())
     free = run._free_image
@@ -266,14 +267,14 @@ def _keep(img, pre) -> bool:
     return img.removeprefix("docker.io/") in {p.removeprefix("docker.io/") for p in pre}
 
 
-def score(n, path):
-    """Headline = resolved / n over the first n order IDs. Missing, sanity-failed or harness rows count as not
+def score(n, path, start=1):
+    """Headline = resolved / (n - start + 1) over order IDs start..n. Missing, sanity-failed or harness rows count as not
     resolved and are listed, so nothing leaves the denominator."""
-    ids, rows_, san = _ids(n), _last_rows(Path(path)), _last_rows(SANITY)
+    ids, rows_, san = _ids(n, start), _last_rows(Path(path)), _last_rows(SANITY)
     res = [i for i in ids if rows_.get(i, {}).get("resolved") == "True"]
     missing = [i for i in ids if i not in rows_]
     mr = [i for i in ids if rows_.get(i, {}).get("aie_outcome") == "merge_ready"]
-    out = {"n": n, "resolved": len(res), "missing": missing,
+    out = {"n": len(ids), "resolved": len(res), "missing": missing,
            "sanity_failed": [i for i in ids if i in san and not (san[i]["gold_resolved"] == "True" and
                                                                 san[i]["empty_resolved"] == "False")],
            "merge_ready": len(mr), "merge_ready_resolved": len(set(mr) & set(res)),
@@ -365,8 +366,10 @@ if __name__ == "__main__":
         a = sys.argv[3:]
         opt = lambda k, d: a[a.index(k) + 1] if k in a else d
         run_trial(int(sys.argv[2]), int(opt("--parallel", 2)), out=Path(opt("--out", OUT / "pro_trial.csv")),
-                  only=opt("--only", ""))
+                  only=opt("--only", ""), start=int(opt("--from", 1)))
     elif cmd == ["score"]:
-        print(json.dumps(score(int(sys.argv[2]), sys.argv[3]), indent=1))
+        a = sys.argv[4:]
+        start = int(a[a.index("--from") + 1]) if "--from" in a else 1
+        print(json.dumps(score(int(sys.argv[2]), sys.argv[3], start), indent=1))
     else:
         sys.exit(__doc__)

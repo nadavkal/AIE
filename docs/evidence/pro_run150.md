@@ -207,7 +207,7 @@ Same 150-run setup, re-run on the 26 tasks the v4.3 fixes aim at: the 21 plan-re
 ## Fixes this run points to
 1. Leave build output and program files out of AIE's patch. **Done in v4.3**, see "Extra: v4.3 fixes".
 2. Start services a repo's tests need in AIE's checks. **Done for NodeBB's Redis** after the run, see "Extra: NodeBB with Redis".
-3. On JS, compare `tsc` and lint errors before and after the change, instead of trusting the exit code. Give Node more memory in checks.
+3. On JS, compare `tsc` and lint errors before and after the change, instead of trusting the exit code. Give Node more memory in checks. **Done after v4.3, as a note only.** Node gets 4 GB. AIE compares the errors, but an old `tsc` or lint failure still gives `needs_verification`: replayed on the saved JS tasks, counting it as passed would have handed back 5 more patches, and only 2 of them resolve.
 4. Share the Go build cache between checks.
 5. Add a time limit to the grader.
 
